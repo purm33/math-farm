@@ -335,7 +335,7 @@ function initWorld(){
   R.domElement.addEventListener('contextmenu', e=>e.preventDefault());
   R.domElement.addEventListener('wheel', e=>{ e.preventDefault(); zoomBy(e.deltaY>0?1.08:.93); }, {passive:false});
   buildNavPad();
-  worldReady = true; drawWorld(); syncAnimals(); loop(); if(S&&S.char) heroSpawn(); else if(S) openPicker(true);
+  worldReady = true; drawWorld(); syncAnimals(); loop(); if(S&&S.char&&!HEROES.some(h=>h[0]===S.char)) S.char=''; if(S&&S.char) heroSpawn(); else if(S) openPicker(true);
 }
 /* ---------- 화면 이동 (버튼·끌기·휠·두 손가락) ---------- */
 const CAM0={tx:-1.4, tz:-1.8, zoom:1, yaw:0};
@@ -431,7 +431,7 @@ function drawWorld(){
     buildings.barn = place(lv>=2?'Barn':'SmallBarn', lv>=2?5.6:4.6); buildings.barn.position.set(-6.6,0,-7.4); buildings.barn.rotation.y=.3; scene.add(buildings.barn);
     if(lv>=3){ buildings.silo=place('Silo',5.5); buildings.silo.position.set(-11.4,0,-6.6); scene.add(buildings.silo); }
     if(lv>=4){ buildings.mill=place('Windmill',7.5); buildings.mill.position.set(11.5,0,-7.5); buildings.mill.rotation.y=-.4; scene.add(buildings.mill); }
-    if(builtLv && lv>builtLv) toast(`🎉 농장 레벨 ${lv}! ${lv===2?'헛간이 커졌어요':lv===3?'곡물 창고(사일로)가 생겼어요':lv===4?'풍차가 세워졌어요':'농장이 더 멋져졌어요'}!`);
+    if(builtLv && lv>builtLv) toast(`🎉 농장 레벨 ${lv}! ${lv===2?'집이 2층으로 커졌어요':lv===3?'농산물 가게가 생겼어요':lv===4?'풍차가 세워졌어요':'농장이 더 멋져졌어요'}!`);
     builtLv=lv;
     scene.remove(buildings.label); buildings.label=sprite(`Lv.${lv} 농장`,'rgba(47,42,34,.8)','#fff',220); buildings.label.position.set(-6.6,lv>=2?5.4:4.6,-5.4); scene.add(buildings.label);
   }
@@ -454,8 +454,9 @@ function syncAnimals(){
   while(animals.length > S.animals.length){ const a=animals.pop(); scene.remove(a.o); }
 }
 /* ================== 주인공 캐릭터 (Kenney Mini Characters, CC0) ================== */
-const HEROES=[['female-a','보라'],['female-b','노랑'],['female-c','파랑'],['female-d','단정'],['female-e','하양'],['female-f','멜빵'],
-  ['male-a','초록 안경'],['male-d','넥타이'],['male-e','꼬마 박사'],['male-f','꼬마 농부'],['robot','로봇'],['alien','외계인']];
+const HEROES=[['kk-hood-green','초록 두건'],['kk-hood-pink','빨강 두건'],['kk-hood-blue','파랑 두건'],['kk-hood-purple','보라 두건'],
+  ['kk-rogue-green','초록 망토'],['kk-rogue-pink','빨강 망토'],['kk-mage','꼬마 마법사'],['kk-mage-red','자주 마법사'],['kk-mage-nohat','꼬마 학자'],
+  ['kk-knight','꼬마 기사'],['kk-knight-nohelm','금발 기사'],['kk-bear','곰돌이 모자']];
 const HERO_HOME={x:-7.2, z:2.6};
 let hero=null;   // {id,o,mx,acts,cur,target,then,busy,wait}
 const heroCache={};
