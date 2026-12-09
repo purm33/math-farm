@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[선생님] 수학 농장</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* 파이어베이스 설정 (math-farm 프로젝트) */
+const firebaseConfig = {
+  apiKey: "AIzaSyDLski5YzYF3u1HU-S1B7c9SLTlB3w21uU",
+  authDomain: "zombie-math-c6ec8.firebaseapp.com",
+  databaseURL: "https://zombie-math-c6ec8-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "zombie-math-c6ec8",
+  storageBucket: "zombie-math-c6ec8.firebasestorage.app",
+  messagingSenderId: "497284640173",
+  appId: "1:497284640173:web:b9d6b73b08b683a029c524"
+};
+</script>
+<style>
+  :root{--ink:#2f2a22;--muted:#857a68;--paper:#fffaf0;--green:#3fa34d;--red:#d9483b;--gold:#f5b700}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Gowun Dodum',sans-serif;color:var(--ink);background:linear-gradient(#9ad8ff,#bfe6a8);min-height:100vh}
+  h1,h2,h3,button,.jua{font-family:'Jua',sans-serif;font-weight:400}
+  button{cursor:pointer;border:none;border-radius:14px;font-size:19px;padding:12px 20px}
+  button:active{transform:scale(.97)} button:disabled{opacity:.45;cursor:not-allowed}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px}
+  .card{background:var(--paper);border-radius:22px;padding:20px 24px;box-shadow:0 6px 0 rgba(0,0,0,.12);margin-bottom:16px}
+  .hero{font-size:40px;margin:0 0 4px}
+  label{display:block;font-family:'Jua';font-size:19px;margin:12px 0 4px}
+  input,select{font-family:'Jua';font-size:22px;padding:8px 12px;border:3px solid #e2d6bd;border-radius:12px;width:100%}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .g{background:var(--green);color:#fff;box-shadow:0 4px 0 #2b7a37}
+  .r{background:var(--red);color:#fff;box-shadow:0 4px 0 #9c2f26}
+  .w{background:#fff;color:var(--ink);border:2px solid #e2d6bd}
+  .msg{color:var(--red);font-family:'Jua';min-height:24px;margin-top:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .code{font-family:'Jua';font-size:84px;letter-spacing:10px;line-height:1}
+  .state{font-family:'Jua';font-size:26px;border-radius:16px;padding:10px 18px;color:#fff;display:inline-block}
+  .state.open{background:var(--green)} .state.closed{background:#7a6f60}
+  .url{font-size:18px;background:#f3ead6;border-radius:10px;padding:8px 12px;word-break:break-all}
+  table{width:100%;border-collapse:collapse;font-size:17px}
+  th,td{padding:8px 6px;text-align:center;border-bottom:1px solid #eadfc6}
+  th{font-family:'Jua';font-weight:400;background:#f3ead6}
+  td.n{font-family:'Jua';font-size:19px}
+  .none{color:#b8ad98}
+  .small{color:var(--muted);font-size:15px;line-height:1.6}
+  @media (max-width:800px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="card"><h2>🚜 불러오는 중…</h2></div></div>
+<script>
+firebase.initializeApp(firebaseConfig);
+const db=firebase.database(), auth=firebase.auth();
+const $=id=>document.getElementById(id);
+let serverOffset=0; db.ref('.info/serverTimeOffset').on('value',s=>serverOffset=s.val()||0);
+const now=()=>Date.now()+serverOffset;
+const store={ get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} }, del(k){ try{localStorage.removeItem(k)}catch(e){} } };
+const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const studentURL=()=>location.href.replace(/teacher\.html.*$/,'');
+function parseNums(t){ const set=new Set(); String(t||'').split(',').forEach(p=>{ const m=p.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/); if(!m) return; const a=+m[1], b=m[2]?+m[2]:a; for(let n=Math.min(a,b);n<=Math.max(a,b);n++) set.add(n); }); return [...set].sort((x,y)=>x-y); }
+
+auth.signInAnonymously().catch(e=>{ $('app').innerHTML=`<div class="card"><h2>로그인하지 못했어요</h2><p>${e.message}</p></div>`; });
+auth.onAuthStateChanged(u=>{ if(!u) return; const c=store.get('farmTeacherCode'); c ? openDash(c) : home(); });
+
+/* ---------- 첫 화면: 반 만들기 / 이어하기 ---------- */
+function home(){
+  $('app').innerHTML=`<div class="card"><h1 class="hero">🌾 수학 농장 · 선생님</h1><p class="small">반 코드를 한 번 만들면 학생 농장이 그 반 코드에 계속 저장돼요.</p></div>
+  <div class="grid2">
+   <div class="card"><h2>새 반 만들기</h2>
+     <label>학생 번호 (쉼표로 구분, 범위는 - 로)</label><input id="nums" value="1-12, 51-63">
+     <label>선생님 비밀번호 (숫자 4자리 이상)</label><input id="pin" inputmode="numeric" type="password" autocomplete="new-password">
+     <p class="small">다른 컴퓨터에서 이 반을 이어서 관리할 때 필요해요. 잊지 않게 적어 두세요.</p>
+     <button class="g" id="mk">반 만들기 ▶</button><div class="msg" id="m1"></div></div>
+   <div class="card"><h2>다른 기기에서 이어하기</h2>
+     <label>반 코드</label><input id="rc" inputmode="numeric" maxlength="4">
+     <label>선생님 비밀번호</label><input id="rp" inputmode="numeric" type="password" autocomplete="current-password">
+     <button class="w" id="rj">이어하기</button><div class="msg" id="m2"></div></div>
+  </div>`;
+  $('mk').onclick=createClass; $('rj').onclick=reclaim;
+}
+async function createClass(){
+  const nums=$('nums').value.trim(), pin=$('pin').value.trim();
+  if(!parseNums(nums).length){ $('m1').textContent='학생 번호를 확인해 주세요. 예) 1-12, 51-63'; return; }
+  if(!/^\d{4,}$/.test(pin)){ $('m1').textContent='비밀번호는 숫자 4자리 이상으로 정해 주세요.'; return; }
+  $('mk').disabled=true; const uid=auth.currentUser.uid;
+  for(let t=0;t<30;t++){
+    const code=String(rand(1000,9999));
+    const exists=(await db.ref(`farmClasses/${code}/meta`).get()).exists();   // 이미 쓰는 번호면 다시 뽑기
+    if(exists) continue;
+    try{ await db.ref(`farmKeys/${code}`).set(pin); }catch(e){ continue; }      // 동시에 누가 만든 경우도 피함
+    try{
+      await db.ref(`farmClasses/${code}/owners/${uid}`).set(pin);
+      await db.ref(`farmClasses/${code}/meta`).set({created:firebase.database.ServerValue.TIMESTAMP, open:false, nums});
+      store.set('farmTeacherCode',code); openDash(code); return;
+    }catch(e){ $('m1').textContent='반을 만들지 못했어요: '+e.message; $('mk').disabled=false; return; }
+  }
+  $('m1').textContent='반 코드를 만들지 못했어요. 다시 눌러 주세요.'; $('mk').disabled=false;
+}
+async function reclaim(){
+  const code=$('rc').value.trim(), pin=$('rp').value.trim();
+  if(!/^\d{4}$/.test(code)){ $('m2').textContent='반 코드 4자리를 넣어 주세요.'; return; }
+  try{ await db.ref(`farmClasses/${code}/owners/${auth.currentUser.uid}`).set(pin); store.set('farmTeacherCode',code); openDash(code); }
+  catch(e){ $('m2').textContent='반 코드나 비밀번호가 맞지 않아요.'; }
+}
+
+/* ---------- 관리 화면 ---------- */
+let META={}, FARMS={}, CODE='', tick=null;
+const isOpen=()=>META.open===true && (!META.closeAt || now()<META.closeAt);
+function openDash(code){
+  CODE=code;
+  $('app').innerHTML=`
+  <div class="card"><div class="row" style="justify-content:space-between">
+    <div><div class="small">반 코드</div><div class="code">${code}</div></div>
+    <div style="flex:1;min-width:260px"><div class="small">학생 주소 (학생은 이 주소에서 반 코드와 번호를 넣어요)</div><div class="url" id="url"></div></div>
+  </div></div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <span class="state" id="st"></span>
+      <div class="row">
+        <select id="mins" style="width:auto"><option value="40">40분 뒤 자동으로 닫기</option><option value="30">30분 뒤 자동으로 닫기</option><option value="50">50분 뒤 자동으로 닫기</option><option value="80">80분 뒤 자동으로 닫기 (블록)</option><option value="0">자동으로 닫지 않기</option></select>
+        <button class="g" id="op">🔓 농장 열기</button><button class="r" id="cl">🔒 지금 닫기</button>
+      </div>
+    </div>
+    <p class="small">열려 있는 동안만 학생들이 문제를 풀고 농사를 지을 수 있어요. 닫혀 있으면 구경만 할 수 있고, 작물은 계속 자라요.</p>
+    <div class="msg" id="dm"></div>
+  </div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">우리 반 농장 현황</h2><span class="small" id="sum"></span></div>
+    <div style="overflow:auto"><table><thead><tr><th>번호</th><th>농장 레벨</th><th>코인</th><th>수확</th><th>맞힌 문제</th><th>틀린 문제</th><th>정답률</th><th>마지막 활동</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </div>
+  <div class="row" style="justify-content:flex-end"><button class="w" id="out">다른 반 관리하기</button></div>`;
+  $('url').textContent=studentURL();
+  $('op').onclick=async()=>{ const m=+$('mins').value; try{ await db.ref(`farmClasses/${CODE}/meta`).update({open:true, closeAt: m? now()+m*60000 : null}); $('dm').textContent=''; }catch(e){ $('dm').textContent='열지 못했어요: 이 기기에서 이 반을 관리할 권한이 없어요. "다른 반 관리하기"에서 비밀번호로 이어하기 해 주세요.'; } };
+  $('cl').onclick=async()=>{ try{ await db.ref(`farmClasses/${CODE}/meta`).update({open:false, closeAt:null}); }catch(e){ $('dm').textContent='닫지 못했어요: '+e.message; } };
+  $('out').onclick=()=>{ store.del('farmTeacherCode'); location.reload(); };
+  db.ref(`farmClasses/${code}/meta`).on('value',s=>{ if(!s.exists()){ store.del('farmTeacherCode'); home(); return; } META=s.val(); render(); });
+  db.ref(`farmClasses/${code}/farms`).on('value',s=>{ FARMS=s.val()||{}; render(); });
+  clearInterval(tick); tick=setInterval(render,5000);
+}
+function ago(t){ if(!t) return '-'; const m=Math.floor((now()-t)/60000); return m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.floor(m/60)}시간 전`:`${Math.floor(m/1440)}일 전`; }
+function render(){
+  if(!$('st')) return;
+  const o=isOpen();
+  $('st').className='state '+(o?'open':'closed');
+  $('st').textContent=o?('🟢 농장 열림'+(META.closeAt?` · ${Math.max(0,Math.ceil((META.closeAt-now())/60000))}분 뒤 자동으로 닫힘`:'')):'🔒 농장 닫힘';
+  $('op').textContent=o?'🔁 다시 열기 (시간 새로)':'🔓 농장 열기';
+  const nums=parseNums(META.nums); let joined=0, R=0, W=0;
+  $('tb').innerHTML=nums.map(n=>{ const f=FARMS[n]; if(!f) return `<tr><td class="n">${n}번</td><td colspan="7" class="none">아직 들어오지 않았어요</td></tr>`;
+    joined++; const r=f.right||0, w=f.wrong||0; R+=r; W+=w; const rate=r+w?Math.round(r/(r+w)*100)+'%':'-';
+    return `<tr><td class="n">${n}번</td><td>⭐ ${f.lv||1}</td><td>🪙 ${Math.round((f.coins||0)*10)/10}</td><td>🧺 ${f.harvests||0}</td><td>⭕ ${r}</td><td>❌ ${w}</td><td>${rate}</td><td>${ago(f.updated)}</td></tr>`; }).join('');
+  $('sum').textContent=`참여 ${joined}/${nums.length}명 · 반 전체 정답률 ${R+W?Math.round(R/(R+W)*100)+'%':'-'}`;
+}
+</script>
+</body>
+</html>

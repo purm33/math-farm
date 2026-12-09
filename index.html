@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수학 농장 · 소수의 곱셈</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* 파이어베이스 설정 (math-farm 프로젝트) */
+const firebaseConfig = {
+  apiKey: "AIzaSyDLski5YzYF3u1HU-S1B7c9SLTlB3w21uU",
+  authDomain: "zombie-math-c6ec8.firebaseapp.com",
+  databaseURL: "https://zombie-math-c6ec8-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "zombie-math-c6ec8",
+  storageBucket: "zombie-math-c6ec8.firebasestorage.app",
+  messagingSenderId: "497284640173",
+  appId: "1:497284640173:web:b9d6b73b08b683a029c524"
+};
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+  :root{--ink:#2f2a22;--muted:#857a68;--paper:#fffaf0;--wood:#8a5a32;--wood2:#6b4423;--green:#3fa34d;--gold:#f5b700;--red:#d9483b;--blue:#3d8bfd}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Gowun Dodum',sans-serif;color:var(--ink);background:#2d3a24;min-height:100vh}
+  h1,h2,h3,button,.jua{font-family:'Jua',sans-serif;font-weight:400}
+  button{cursor:pointer;border:none;border-radius:12px;font-size:18px;padding:10px 16px}
+  button:active{transform:scale(.97)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .app{max-width:1340px;margin:0 auto;padding:10px;display:flex;flex-direction:column;gap:10px;min-height:100vh}
+
+  /* 위쪽 자원 막대 */
+  .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--paper);border-radius:16px;padding:8px 14px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  .top .title{font-family:'Jua';font-size:24px;margin-right:auto}
+  .res{font-family:'Jua';font-size:19px;background:#f3ead6;border-radius:999px;padding:4px 12px;white-space:nowrap}
+  .res.pop{animation:pop .5s}
+  @keyframes pop{40%{transform:scale(1.25);background:#ffe38a}}
+  .state{font-family:'Jua';font-size:18px;border-radius:999px;padding:4px 14px;color:#fff}
+  .state.open{background:var(--green)} .state.closed{background:#7a6f60}
+
+  .main{display:grid;grid-template-columns:1fr 400px;gap:10px;flex:1;min-height:0}
+  .scene{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 5px 0 rgba(0,0,0,.3);background:#7cc26a;min-height:560px}
+  .world3d{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:none}
+  .loading{position:absolute;inset:0;display:grid;place-items:center;font-family:'Jua';font-size:24px;color:#2f2a22;background:#9ad8ff;z-index:3}
+  .plot{cursor:pointer}
+  .plot:hover .soil{filter:brightness(1.12)}
+  .plot.sel .soil{stroke:var(--gold);stroke-width:5}
+  .bounce{animation:bounce 1.2s infinite}
+  @keyframes bounce{50%{transform:translateY(-6px)}}
+  .sway{animation:sway 3s ease-in-out infinite;transform-origin:center bottom}
+  @keyframes sway{50%{transform:rotate(3deg)}}
+  .cloud{animation:cloud 60s linear infinite}
+  @keyframes cloud{from{transform:translateX(-200px)}to{transform:translateX(1000px)}}
+  .chick{transition:transform 2.4s ease-in-out}
+
+  /* 밭 눌렀을 때 카드 */
+  .pcard{position:absolute;z-index:30!important;background:var(--paper);border-radius:16px;padding:12px 14px;width:250px;box-shadow:0 8px 20px rgba(0,0,0,.3);z-index:5;border:3px solid var(--wood)}
+  .pcard h3{margin:0 0 4px;font-size:21px}
+  .pcard p{margin:4px 0 8px;font-size:15px;color:var(--muted)}
+  .pcard .row{display:flex;gap:6px;flex-wrap:wrap}
+  .pcard button{font-size:16px;padding:8px 10px;background:#f0e4cb;color:var(--ink)}
+  .pcard button.act{background:var(--green);color:#fff}
+  .pcard .x{position:absolute;right:6px;top:4px;background:none;font-size:18px;padding:2px 6px}
+  .prog{height:12px;background:#e6dcc5;border-radius:999px;overflow:hidden;margin:4px 0}
+  .prog span{display:block;height:100%;background:var(--green)}
+  .toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(47,42,34,.88);color:#fff;font-family:'Jua';font-size:20px;padding:8px 20px;border-radius:999px;z-index:6;white-space:nowrap;transition:opacity .4s}
+  .lockcover{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(47,42,34,.85);color:#fff;font-family:'Jua';font-size:20px;padding:10px 22px;border-radius:16px;z-index:4;text-align:center}
+
+  /* 오른쪽 패널 */
+  .side{background:var(--paper);border-radius:18px;box-shadow:0 5px 0 rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--wood)}
+  .tabs button{border-radius:0;background:none;color:#f3e3c6;font-size:19px;padding:12px 4px}
+  .tabs button.on{background:var(--paper);color:var(--ink)}
+  .body{padding:14px 16px;flex:1;overflow:auto}
+  .lockmsg{text-align:center;padding:30px 10px}
+  .lockmsg .big{font-size:60px}
+  .lockmsg h3{font-size:24px;margin:6px 0}
+  .lockmsg p{color:var(--muted)}
+  .pickq{display:grid;gap:10px}
+  .qbtn{text-align:left;color:#fff;padding:14px 16px;border-radius:16px;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+  .qbtn b{display:block;font-size:22px}
+  .qbtn small{font-family:'Gowun Dodum';font-size:15px}
+  .qbtn.easy{background:var(--blue)} .qbtn.hard{background:#c4572e}
+  .combo{font-family:'Jua';font-size:17px;margin:12px 0 4px}
+  .cdots{display:flex;gap:6px}
+  .cdots span{width:26px;height:26px;border-radius:50%;background:#e6dcc5;display:grid;place-items:center;font-size:14px}
+  .cdots span.on{background:var(--gold)}
+  .qcard{text-align:center}
+  .qcard .kind{font-family:'Jua';color:#fff;border-radius:999px;padding:3px 14px;display:inline-block}
+  .vert{font-family:'Courier New',monospace;font-weight:700;font-size:46px;line-height:1.12;text-align:right;display:inline-block;margin:8px 0}
+  .vert .row{white-space:pre}
+  .vert .line{border-top:5px solid var(--ink);margin:4px 0 8px}
+  .vert input,.ans{font-family:'Courier New',monospace;font-weight:700;font-size:44px;width:5.4ch;border:5px solid var(--ink);border-radius:10px;text-align:right;padding:0 4px;background:#fff}
+  .vert input:focus,.ans:focus{outline:none;border-color:var(--gold)}
+  .go{background:var(--green);color:#fff;font-size:22px;padding:12px 26px;box-shadow:0 4px 0 #2b7a37;margin-top:6px}
+  .back{background:#eadfc6;color:var(--ink)}
+  .fb{font-family:'Jua';font-size:20px;margin:8px 0;min-height:28px}
+  .fb.ok{color:var(--green)} .fb.no{color:var(--red)}
+  .items{display:grid;gap:8px}
+  .item{display:flex;align-items:center;gap:10px;background:#f3ead6;border-radius:14px;padding:8px 12px}
+  .item .ic{font-size:30px}
+  .item .tx{flex:1;font-size:15px}
+  .item .tx b{font-family:'Jua';font-size:19px;display:block}
+  .item button{background:var(--green);color:#fff;font-size:16px;padding:8px 12px}
+  .empty{color:var(--muted);text-align:center;padding:20px}
+  .sellq{background:#fff6dc;border-radius:16px;padding:14px;text-align:center}
+  .sellq p{font-size:18px;margin:4px 0 10px;line-height:1.6}
+  .h{font-family:'Jua';font-size:20px;margin:10px 0 6px}
+
+  /* 미리보기용 선생님 패널 */
+  .join{position:fixed;inset:0;background:linear-gradient(#9ad8ff,#7cc26a);display:grid;place-items:center;z-index:50}
+  .jbox{background:var(--paper);border-radius:24px;padding:26px 30px;width:min(420px,92vw);text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.2)}
+  .jbox h1{margin:0;font-size:40px} .jbox p{color:var(--muted)}
+  .jbox label{display:block;text-align:left;font-family:'Jua';font-size:19px;margin:10px 0 4px}
+  .jbox input{width:100%;font-family:'Jua';font-size:30px;text-align:center;padding:8px;border:3px solid #e2d6bd;border-radius:14px}
+  .jbox input:focus{outline:none;border-color:var(--green)}
+  .jbox button{margin-top:16px;width:100%;background:var(--green);color:#fff;font-size:22px;padding:14px;box-shadow:0 4px 0 #2b7a37}
+  .jmsg{color:var(--red);font-family:'Jua';min-height:24px;margin-top:10px}
+  .who{font-family:'Jua';font-size:17px;background:#3b3126;color:#fff;border-radius:999px;padding:4px 12px}
+  .who button{background:none;color:#f3d38a;font-size:14px;padding:0 0 0 6px}
+  @media (max-width:1000px){.main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <span class="title">🌾 수학 농장 <small style="font-size:15px;color:var(--muted)">5학년 2학기 · 소수의 곱셈</small></span>
+    <span class="who" id="who"></span><span class="state" id="state"></span>
+    <span class="res" id="rCoin"></span><span class="res" id="rWater"></span><span class="res" id="rSeed"></span><span class="res" id="rFert"></span><span class="res" id="rLv"></span>
+  </div>
+  <div class="main">
+    <div class="scene" id="scene"><div class="loading" id="loading">🚜 농장을 불러오는 중…</div></div>
+    <div class="side">
+      <div class="tabs"><button data-t="q" class="on">📝 문제 풀기</button><button data-t="m">🏪 시장</button><button data-t="s">🛒 상점</button></div>
+      <div class="body" id="body"></div>
+    </div>
+  </div>
+</div>
+<div class="join" id="join"><div class="jbox">
+  <div style="font-size:54px">🌾</div><h1>수학 농장</h1>
+  <p>선생님이 알려 준 <b>반 코드</b>와 <b>내 번호</b>를 넣어요.</p>
+  <label>반 코드</label><input id="jCode" inputmode="numeric" maxlength="4" autocomplete="off">
+  <label>내 번호</label><input id="jNum" inputmode="numeric" maxlength="3" autocomplete="off">
+  <button id="jGo">내 농장으로 가기 ▶</button><div class="jmsg" id="jMsg"></div>
+</div></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+/* ================== 기본 데이터 ================== */
+const H = 3600*1000;
+const CROPS = {
+  carrot:{name:'당근', icon:'🥕', hours:24, price:3,   kg:[12,39], seedCost:4},
+  tomato:{name:'토마토', icon:'🍅', hours:48, price:2.5, kg:[12,36], seedCost:8},
+  pump:  {name:'호박', icon:'🎃', hours:72, price:1.8, kg:[35,98], seedCost:12}
+};
+const MAXPLOTS = 12, PLOTCOST = 15, CHICKCOST = 20;
+const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const $=id=>document.getElementById(id);
+
+function fresh(){
+  const t=now();
+  return {coins:10, water:2, fert:0, seeds:{carrot:2,tomato:1,pump:0,gold:0}, combo:0, xp:0, harvests:0, right:0, wrong:0,
+    plotsN:6, animals:['chicken'], barn:[],
+    plots:[{crop:'carrot', plantedAt:t-30*H, wateredAt:t-30*H, gold:false}, null,null,null,null,null,null,null,null,null,null,null]};  // 환영 선물: 다 자란 당근 한 칸
+}
+/* ---------- 파이어베이스: 반 코드 + 번호 ---------- */
+firebase.initializeApp(firebaseConfig);
+const db=firebase.database();
+let serverOffset=0; db.ref('.info/serverTimeOffset').on('value',s=>{ serverOffset=s.val()||0; });
+const now=()=>Date.now()+serverOffset;          // 크롬북 시계를 바꿔도 소용없게 서버 시간 사용
+let S=null, CODE='', NUM=0, META={};
+const isOpen=()=>META.open===true && (!META.closeAt || now()<META.closeAt);
+function parseNums(t){ const set=new Set(); String(t||'').split(',').forEach(p=>{ const m=p.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/); if(!m) return; const a=+m[1], b=m[2]?+m[2]:a; for(let n=Math.min(a,b);n<=Math.max(a,b);n++) set.add(n); }); return set; }
+function normalize(raw){
+  if(!raw) return null;
+  const P=raw.plots||{}; raw.plots=Array.from({length:12},(_,i)=>P[i]||null);
+  raw.barn=raw.barn?Object.values(raw.barn):[]; raw.animals=raw.animals?Object.values(raw.animals):['chicken'];
+  raw.seeds=Object.assign({carrot:0,tomato:0,pump:0,gold:0},raw.seeds||{});
+  ['coins','water','fert','combo','xp','harvests','right','wrong'].forEach(k=>raw[k]=raw[k]||0); raw.plotsN=raw.plotsN||6;
+  return raw;
+}
+function save(){
+  if(!S||!isOpen()) return;
+  const data=JSON.parse(JSON.stringify(S)); data.updated=firebase.database.ServerValue.TIMESTAMP; data.lv=level();
+  db.ref(`farmClasses/${CODE}/farms/${NUM}`).set(data).catch(()=>toast('⚠️ 저장하지 못했어요. 농장 문이 닫혔는지 확인해요.'));
+}
+const level=()=>S?1+Math.floor(S.harvests/4):1;
+
+/* ================== 문제 (소수의 곱셈) ================== */
+function fmtNum(v,d){ if(!d)return String(v); const s=String(v).padStart(d+1,'0'); return s.slice(0,-d)+'.'+s.slice(-d); }
+function decN(big){ let v= big? rand(11,99) : rand(1,9); if(v%10===0)v+=1; return {v,d:1}; }
+function makeQ(hard){ return hard ? {x:decN(true), y:Math.random()<.5? decN(false) : {v:rand(11,49),d:1}} : {x:decN(Math.random()<.5), y:{v:rand(2,9),d:0}}; }
+const prod=q=>({v:q.x.v*q.y.v, d:q.x.d+q.y.d});
+function fmtAns(q){ const p=prod(q); let s=fmtNum(p.v,p.d); if(s.includes('.')) s=s.replace(/0+$/,'').replace(/\.$/,''); return s; }
+function isCorrect(ans,q){
+  const s=String(ans||'').trim(); if(!/^\d+(\.\d+)?$/.test(s)) return false;
+  const p=prod(q); let [ip,fp='']=s.split('.');
+  if(fp.length>p.d){ if(/[^0]/.test(fp.slice(p.d))) return false; fp=fp.slice(0,p.d); }
+  return parseInt(ip+fp.padEnd(p.d,'0'),10)===p.v;
+}
+function vertHTML(q){
+  const top=fmtNum(q.x.v,q.x.d), bot=fmtNum(q.y.v,q.y.d), w=Math.max(top.length,bot.length+2);
+  return `<div class="vert"><div class="row">${top.padStart(w,' ')}</div><div class="row">×${bot.padStart(w-1,' ')}</div><div class="line"></div><div class="row"><input id="ans" inputmode="decimal" autocomplete="off" maxlength="7"></div></div>`;
+}
+
+/* ================== 작물 상태 ================== */
+function growth(p){
+  if(!p) return null;
+  if(!p.wateredAt) return {stage:0, ratio:0, ripe:false, needWater:true, left:CROPS[p.crop].hours*H};
+  const total=CROPS[p.crop].hours*H, r=Math.min(1,(now()-p.wateredAt)/total);
+  return {stage: r>=1?3 : r>=.5?2 : 1, ratio:r, ripe:r>=1, needWater:false, left:Math.max(0,total-(now()-p.wateredAt))};
+}
+function leftText(ms){ const h=Math.ceil(ms/H); return h>=24? `${Math.floor(h/24)}일${h%24?' '+h%24+'시간':''}` : `${h}시간`; }
+
+/* ================== 농장 그림 ================== */
+/* ================== 3D 농장 (Quaternius 무료 모델, CC0) ================== */
+let R, scene, cam, hemi, sun;
+const LIB = {};
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+const PLOT_W = 2.4, PLOT_D = 1.8;
+const plotPos = i => ({ x: -4.5 + (i % 4) * 3.0, z: -1.6 + Math.floor(i / 4) * 2.4 });
+const plotObjs = [];      // 밭마다 {g, soil, furrows, crop, mark, ghost, key}
+let selPlot = null, worldReady = false, builtLv = 0;
+const buildings = {};
+const animals = [];       // {type, o, mx, act, target, wait}
+const ANIMALS = { chicken:{name:'닭', icon:'🐔', cost:10, size:.95, move:'walk'}, sheep:{name:'양', icon:'🐑', cost:15, size:1.1, move:'Jump'}, pig:{name:'돼지', icon:'🐷', cost:20, size:1.0, move:'Jump'}, cow:{name:'소', icon:'🐄', cost:30, size:1.7, move:'WalkSlow'} };
+const MAXANIMALS = 6;
+const PEN = { x0:2.6, x1:8, z0:-7.6, z1:-3.8 };
+
+function b64ToBuf(b){ const s=atob(b), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u.buffer; }
+async function loadModels(){
+  const res = await fetch('models.json'); const data = await res.json();
+  const loader = new GLTFLoader();
+  await Promise.all(Object.entries(data).map(([n,b]) => new Promise((ok,bad)=>loader.parse(b64ToBuf(b),'',g=>{ LIB[n]=g; ok(); },bad))));
+}
+function prep(o, opts={}){
+  o.traverse(m=>{ if(m.isMesh){ m.castShadow = opts.shadow!==false; m.receiveShadow = true;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const nm = mats.map(mt=>{ const c=mt.clone(); c.metalness=0; c.roughness=.85; if(opts.gold){ c.color.lerp(new THREE.Color(0xffc81a), .75); c.emissive=new THREE.Color(0x4a3500); } return c; });
+    m.material = Array.isArray(m.material) ? nm : nm[0]; } });
+  return o;
+}
+// 모델을 복제해 가장 긴 변이 size가 되도록 맞추고 바닥에 세움
+function place(name, size, opts={}){
+  const src = LIB[name].scene;
+  const o = opts.skinned ? SkeletonUtils.clone(src) : src.clone(true);
+  prep(o, opts);
+  o.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(o, true), sz = box.getSize(new THREE.Vector3());
+  const k = size / Math.max(sz.x, sz.y, sz.z);
+  const wrap = new THREE.Group(); o.scale.setScalar(k);
+  o.position.set(-(box.min.x+sz.x/2)*k, -box.min.y*k, -(box.min.z+sz.z/2)*k);
+  wrap.add(o); return wrap;
+}
+function sprite(text, bg, fg='#fff', w=128){
+  const c=document.createElement('canvas'); c.width=w*2; c.height=128; const x=c.getContext('2d');
+  if(bg){ x.fillStyle=bg; x.beginPath(); x.roundRect(4,14,w*2-8,100,50); x.fill(); x.lineWidth=6; x.strokeStyle='#fff'; x.stroke(); }
+  x.font='bold 64px Jua, sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillStyle=fg; x.fillText(text, w, 68);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t, depthTest:false})); s.scale.set(w/64*0.6, 0.6, 1); s.renderOrder=10; return s;
+}
+
+const MAT = {
+  soilDry: new THREE.MeshStandardMaterial({color:0x9a6a3e, roughness:1}),
+  soilWet: new THREE.MeshStandardMaterial({color:0x5e3a1c, roughness:1}),
+  furDry:  new THREE.MeshStandardMaterial({color:0x7e5430, roughness:1}),
+  furWet:  new THREE.MeshStandardMaterial({color:0x472a12, roughness:1}),
+  seed:    new THREE.MeshStandardMaterial({color:0xd9b37a, roughness:1}),
+  ghost:   new THREE.MeshStandardMaterial({color:0xbfe8a8, transparent:true, opacity:.55}),
+};
+
+function initWorld(){
+  const host=$('scene');
+  R = new THREE.WebGLRenderer({antialias:true});
+  R.setPixelRatio(Math.min(devicePixelRatio||1, 1.5)); R.outputColorSpace=THREE.SRGBColorSpace;
+  R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
+  R.domElement.className='world3d'; host.prepend(R.domElement);
+  scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x9ad8ff, 40, 80);
+  cam = new THREE.PerspectiveCamera(38, 1, .1, 200); cam.position.set(-1.4, 13.5, 14.5); cam.lookAt(-1.4, 0, -1.8);
+  hemi = new THREE.HemisphereLight(0xffffff, 0x6f9a52, 1.6); scene.add(hemi);
+  sun = new THREE.DirectionalLight(0xfff4dc, 2.2); sun.position.set(8,18,10); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024); Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20}); scene.add(sun);
+  // 땅과 길
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(120,120), new THREE.MeshStandardMaterial({color:0x7cc26a, roughness:1}));
+  ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 30), new THREE.MeshStandardMaterial({color:0xd8c08a, roughness:1}));
+  path.rotation.x=-Math.PI/2; path.position.set(-7,.01,3); path.receiveShadow=true; scene.add(path);
+  const path2 = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.2), path.material); path2.rotation.x=-Math.PI/2; path2.position.set(-7,.011,-4.6); path2.rotation.z=Math.PI/2; path2.visible=false; scene.add(path2);
+  // 밭 12칸
+  for(let i=0;i<MAXPLOTS;i++){
+    const {x,z}=plotPos(i), g=new THREE.Group(); g.position.set(x,0,z);
+    const soil=new THREE.Mesh(new THREE.BoxGeometry(PLOT_W,.24,PLOT_D), MAT.soilDry); soil.position.y=.12; soil.receiveShadow=true; soil.userData.plot=i; g.add(soil);
+    const furrows=[]; for(let k=-1;k<=1;k++){ const f=new THREE.Mesh(new THREE.BoxGeometry(PLOT_W-.3,.06,.16), MAT.furDry); f.position.set(0,.26,k*.5); f.receiveShadow=true; g.add(f); furrows.push(f); }
+    const hit=new THREE.Mesh(new THREE.BoxGeometry(PLOT_W,1.6,PLOT_D), new THREE.MeshBasicMaterial({visible:false})); hit.position.y=.8; hit.userData.plot=i; g.add(hit);
+    const crop=new THREE.Group(); crop.position.y=.24; g.add(crop);
+    const ghost=new THREE.Mesh(new THREE.BoxGeometry(PLOT_W,.08,PLOT_D), MAT.ghost); ghost.position.y=.04; ghost.userData.plot=i; g.add(ghost);
+    const plus=sprite('＋ 밭 넓히기','#3fa34d','#fff',200); plus.position.set(0,.9,0); g.add(plus);
+    scene.add(g); plotObjs.push({g, soil, furrows, hit, crop, ghost, plus, mark:null, key:''});
+  }
+  // 울타리: 동물 우리
+  const fenceAt=(x,z,ry,len)=>{ const f=place('Fence', len); f.position.set(x,0,z); f.rotation.y=ry; scene.add(f); };
+  for(let k=0;k<2;k++){ fenceAt(PEN.x0+1.35+k*2.7, PEN.z0, 0, 2.7); fenceAt(PEN.x0+1.35+k*2.7, PEN.z1, 0, 2.7); }
+  for(let k=0;k<2;k++){ fenceAt(PEN.x0, PEN.z0+.95+k*1.9, Math.PI/2, 1.9); fenceAt(PEN.x1, PEN.z0+.95+k*1.9, Math.PI/2, 1.9); }
+  // 우물, 나무, 풀, 꽃
+  const well=place('Well', 2); well.position.set(-1.2,0,-5.4); scene.add(well);
+  [['Apple_4',-13,-13,4.6],['Orange_4',-3.5,-13.5,4.4],['Apple_4',5.5,-13,4.2],['Orange_4',14,-12,4.6],['Apple_4',13,-2,3.8],['Orange_4',-13,0,4]]
+    .forEach(([n,x,z,s])=>{ const t=place(n,s); t.position.set(x,0,z); t.rotation.y=Math.random()*6; scene.add(t); });
+  // 이름표
+  buildings.label = sprite('Lv.1 농장','rgba(47,42,34,.8)','#fff',220); buildings.label.position.set(-6.6,4.6,-5.4); scene.add(buildings.label);
+  resize(); new ResizeObserver(resize).observe(host);
+  R.domElement.addEventListener('pointerdown', onPick);
+  R.domElement.addEventListener('pointermove', e=>{ R.domElement.style.cursor = pick(e)!==null ? 'pointer':'default'; });
+  worldReady = true; drawWorld(); syncAnimals(); loop();
+}
+function resize(){ const h=$('scene'); const w=h.clientWidth, ht=h.clientHeight; R.setSize(w,ht); cam.aspect=w/ht;
+  cam.fov = w/ht < 1.25 ? 50 : 42; cam.updateProjectionMatrix(); }
+
+const groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0), -.24), hitPt=new THREE.Vector3();
+function pick(e){
+  const r=R.domElement.getBoundingClientRect(); mouse.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(mouse, cam); if(!ray.ray.intersectPlane(groundPlane, hitPt)) return null;
+  for(let i=0;i<=Math.min(S.plotsN, MAXPLOTS-1);i++){ const {x,z}=plotPos(i);
+    if(Math.abs(hitPt.x-x)<=PLOT_W/2+.25 && Math.abs(hitPt.z-z)<=PLOT_D/2+.25) return i; }
+  return null;
+}
+function onPick(e){
+  const i=pick(e); if(i===null){ closePop(); selPlot=null; drawWorld(); return; }
+  if(i===S.plotsN){ selPlot=null; drawWorld(); openPopBuy(); return; }
+  selPlot=i; drawWorld(); openPop(i);
+}
+
+const STAGE_MODEL = { carrot:['Carrot_1','Carrot_3','Carrot_4'], tomato:['Tomato_1','Tomato_3','Tomato_4'], pump:['Pumpkin_1','Pumpkin_3','Pumpkin_4'] };
+const STAGE_SIZE = { carrot:[.55,.85,1.25], tomato:[.45,1.0,1.55], pump:[.45,.85,1.2] };
+const SPOTS = { carrot:[[-.75,0],[0,0],[.75,0]], tomato:[[-.75,0],[0,0],[.75,0]], pump:[[-.55,0],[.55,0]] };
+function buildCrop(p, gr, holder){
+  while(holder.children.length) holder.remove(holder.children[0]);
+  if(!p) return;
+  SPOTS[p.crop].forEach(([x,z],k)=>{
+    if(gr.stage===0){ for(let s=0;s<3;s++){ const m=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6), MAT.seed); m.position.set(x+(s-1)*.14, .04, z+(s%2?.1:-.1)); holder.add(m); } return; }
+    const o=place(STAGE_MODEL[p.crop][gr.stage-1], STAGE_SIZE[p.crop][gr.stage-1], {gold:p.gold && gr.stage===3});
+    o.position.set(x, 0, z); o.rotation.y = (k*1.7) % 6; holder.add(o);
+    if(p.crop==='tomato' && gr.stage===3){ // 잘 보이게 빨간 토마토를 더 달아 줌
+      [[.18,.75,.1],[-.15,1.0,-.08],[.05,.55,-.18]].forEach(([dx,dy,dz])=>{ const t=place('Tomato_Crop',.22,{gold:p.gold}); t.position.set(x+dx,dy,z+dz); holder.add(t); }); }
+  });
+}
+function drawWorld(){
+  if(!worldReady||!S) return;
+  plotObjs.forEach((po,i)=>{
+    const owned=i<S.plotsN, isGhost=i===S.plotsN&&i<MAXPLOTS;
+    po.soil.visible=owned; po.furrows.forEach(f=>f.visible=owned); po.crop.visible=owned; po.ghost.visible=isGhost; po.plus.visible=isGhost;
+    if(po.mark){ po.g.remove(po.mark); po.mark=null; }
+    if(!owned){ po.key=''; buildCrop(null,null,po.crop); return; }
+    const p=S.plots[i], gr=growth(p), wet=p&&p.wateredAt;
+    po.soil.material = wet?MAT.soilWet:MAT.soilDry; po.furrows.forEach(f=>f.material=wet?MAT.furWet:MAT.furDry);
+    const key = p ? `${p.crop}-${gr.stage}-${p.gold}` : '';
+    if(key!==po.key){ po.key=key; buildCrop(p, gr, po.crop); }
+    if(p && gr.needWater) po.mark = sprite('💧','#ffffff','#000',64);
+    else if(p && gr.ripe) po.mark = sprite('!', p.gold?'#f5c400':'#3fa34d','#fff',64);
+    if(po.mark){ po.mark.position.set(.9, 2.1, 0); po.g.add(po.mark); }
+    po.soil.material = po.soil.material.clone(); po.soil.material.emissive = new THREE.Color(selPlot===i?0x6a5200:0x000000);
+  });
+  // 레벨에 따라 건물이 바뀜
+  const lv=level();
+  if(lv!==builtLv){
+    ['barn','silo','mill'].forEach(k=>{ if(buildings[k]){ scene.remove(buildings[k]); buildings[k]=null; } });
+    buildings.barn = place(lv>=2?'Barn':'SmallBarn', lv>=2?5.6:4.6); buildings.barn.position.set(-6.6,0,-7.4); buildings.barn.rotation.y=.3; scene.add(buildings.barn);
+    if(lv>=3){ buildings.silo=place('Silo',5.5); buildings.silo.position.set(-11.4,0,-6.6); scene.add(buildings.silo); }
+    if(lv>=4){ buildings.mill=place('Windmill',7.5); buildings.mill.position.set(11.5,0,-7.5); buildings.mill.rotation.y=-.4; scene.add(buildings.mill); }
+    if(builtLv && lv>builtLv) toast(`🎉 농장 레벨 ${lv}! ${lv===2?'헛간이 커졌어요':lv===3?'곡물 창고(사일로)가 생겼어요':lv===4?'풍차가 세워졌어요':'농장이 더 멋져졌어요'}!`);
+    builtLv=lv;
+    scene.remove(buildings.label); buildings.label=sprite(`Lv.${lv} 농장`,'rgba(47,42,34,.8)','#fff',220); buildings.label.position.set(-6.6,lv>=2?5.4:4.6,-5.4); scene.add(buildings.label);
+  }
+  // 하루 시간에 따라 하늘 색
+  const h=new Date(now()).getHours();
+  const [sky, hi, si] = h>=6&&h<17 ? [0x9ad8ff,1.6,2.2] : h>=17&&h<20 ? [0xffb27a,1.2,1.4] : [0x1d2b55,.55,.35];
+  scene.background=new THREE.Color(sky); scene.fog.color.setHex(sky); hemi.intensity=hi; sun.intensity=si;
+}
+function syncAnimals(){
+  if(!worldReady||!S) return;
+  while(animals.length < S.animals.length){
+    const type=S.animals[animals.length], A=ANIMALS[type], g=LIB[type[0].toUpperCase()+type.slice(1)];
+    const o=place(type[0].toUpperCase()+type.slice(1), A.size, {skinned:true});
+    o.position.set(rand(PEN.x0*10+10, PEN.x1*10-10)/10, 0, rand(PEN.z0*10+10, PEN.z1*10-10)/10); o.rotation.y=Math.random()*6; scene.add(o);
+    const mx=new THREE.AnimationMixer(o.children[0]);
+    const clip=n=>g.animations.find(a=>a.name.toLowerCase().endsWith(n.toLowerCase()));
+    const idle=mx.clipAction(clip('Idle')), move=mx.clipAction(clip(A.move)||clip('Idle'));
+    idle.play(); animals.push({type, o, mx, idle, move, target:null, wait:Math.random()*3});
+  }
+  while(animals.length > S.animals.length){ const a=animals.pop(); scene.remove(a.o); }
+}
+const clock=new THREE.Clock();
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(), .05), t=clock.elapsedTime;
+  animals.forEach(a=>{
+    a.mx.update(dt);
+    if(a.target){
+      const dx=a.target.x-a.o.position.x, dz=a.target.z-a.o.position.z, d=Math.hypot(dx,dz);
+      if(d<.08){ a.target=null; a.wait=2+Math.random()*4; a.move.fadeOut(.3); a.idle.reset().fadeIn(.3).play(); }
+      else { const sp=(a.type==='cow'?.7:a.type==='chicken'?.6:.9)*dt; a.o.position.x+=dx/d*sp; a.o.position.z+=dz/d*sp;
+        const ry=Math.atan2(dx,dz); a.o.rotation.y += (((ry-a.o.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI)*.1; }
+    } else if((a.wait-=dt)<=0){
+      a.target={x:rand(PEN.x0*10+8, PEN.x1*10-8)/10, z:rand(PEN.z0*10+8, PEN.z1*10-8)/10};
+      a.idle.fadeOut(.3); a.move.reset().fadeIn(.3).play();
+    }
+  });
+  plotObjs.forEach(p=>{ if(p.mark) p.mark.position.y=2.1+Math.sin(t*3)*.12; if(p.plus.visible) p.plus.position.y=.9+Math.sin(t*2)*.06; });
+  R.render(scene, cam);
+}
+function screenOf(i){
+  const {x,z}=plotPos(i), v=new THREE.Vector3(x,.24,z).project(cam), r=R.domElement;
+  return {x:(v.x+1)/2*r.clientWidth, y:(1-v.y)/2*r.clientHeight};
+}
+
+/* ================== 위쪽 막대 ================== */
+function drawTop(){
+  if(!S) return;
+  $('who').innerHTML=`반 ${CODE} · ${NUM}번 <button onclick="logout()">바꾸기</button>`;
+  $('state').className='state '+(isOpen()?'open':'closed');
+  $('state').textContent=isOpen()?('🟢 농장 열림'+(META.closeAt?` · ${Math.max(0,Math.ceil((META.closeAt-now())/60000))}분 남음`:'')):'🔒 농장 닫힘 · 구경만';
+  $('rCoin').textContent=`🪙 ${fmtCoin(S.coins)}`;
+  $('rWater').textContent=`💧 ${S.water}`;
+  $('rSeed').textContent=`🌱 ${S.seeds.carrot+S.seeds.tomato+S.seeds.pump+S.seeds.gold}`;
+  $('rFert').textContent=`✨ ${S.fert}`;
+  $('rLv').textContent=`⭐ Lv.${level()}`;
+}
+const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-44032;return w+((c>=0&&c%28)?a:b)};
+const priceOf=it=>Math.round(CROPS[it.crop].price*(it.gold?3:1)*10)/10;
+const fmtCoin=v=>(Math.round(v*10)/10).toString();
+function bump(id){ const e=$(id); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+
+/* ================== 밭 누르기 ================== */
+function popAt(i,html){
+  closePop();
+  const sc=$('scene'), p=screenOf(i), W=sc.clientWidth, Hh=sc.clientHeight;
+  const d=document.createElement('div'); d.className='pcard'; d.id='pop';
+  d.innerHTML=`<button class="x" onclick="closePop()">✕</button>`+html; sc.appendChild(d);
+  let left=p.x-125, top=p.y+30; if(top+d.offsetHeight>Hh-8) top=p.y-30-d.offsetHeight;
+  d.style.left=Math.max(8,Math.min(W-258,left))+'px'; d.style.top=Math.max(8,top)+'px';
+}
+function closePop(){ const p=$('pop'); if(p) p.remove(); }
+function openPop(i){
+  const p=S.plots[i], lockNote = isOpen()?'':'<p style="color:#d9483b">🔒 지금은 구경만 할 수 있어요.</p>';
+  const dis = isOpen()?'':'disabled';
+  if(!p){
+    const opts=['carrot','tomato','pump'].map(c=>`<button ${dis||(S.seeds[c]?'':'disabled')} onclick="plant(${i},'${c}')">${CROPS[c].icon} ${CROPS[c].name} (${S.seeds[c]})</button>`).join('');
+    return popAt(i,`<h3>빈 밭</h3><p>심을 씨앗을 골라요.</p>${lockNote}<div class="row">${opts}${S.seeds.gold?`<button ${dis} class="act" onclick="plant(${i},'gold')">✨ 황금 씨앗 (${S.seeds.gold})</button>`:''}</div>`);
+  }
+  const c=CROPS[p.crop], gr=growth(p);
+  if(gr.needWater) return popAt(i,`<h3>${c.icon} ${p.gold?'황금 ':''}${c.name}</h3><p>물을 주면 자라기 시작해요. (다 자라는 데 ${leftText(c.hours*H)})</p>${lockNote}<div class="row"><button class="act" ${dis||(S.water?'':'disabled')} onclick="water(${i})">💧 물 주기 (${S.water})</button></div>`);
+  if(gr.ripe) return popAt(i,`<h3>${c.icon} ${p.gold?'황금 ':''}${c.name} 다 자랐어요!</h3>${lockNote}<div class="row"><button class="act" ${dis} onclick="harvest(${i})">🧺 수확하기</button></div>`);
+  return popAt(i,`<h3>${c.icon} ${p.gold?'황금 ':''}${c.name} 자라는 중</h3><div class="prog"><span style="width:${Math.round(gr.ratio*100)}%"></span></div>
+    <p>다 자라려면 ${leftText(gr.left)} 남았어요.</p>${lockNote}<div class="row"><button ${dis||(S.fert?'':'disabled')} onclick="fertilize(${i})">✨ 비료로 바로 키우기 (${S.fert})</button></div>`);
+}
+function openPopBuy(){
+  const i=S.plotsN; closePop(); selPlot=null;
+  popAt(i,`<h3>밭 넓히기</h3><p>코인 ${PLOTCOST}개로 밭을 하나 더 만들어요.</p>${isOpen()?'':'<p style="color:#d9483b">🔒 지금은 구경만 할 수 있어요.</p>'}<div class="row"><button class="act" ${isOpen()&&S.coins>=PLOTCOST?'':'disabled'} onclick="buyPlot()">🪙 ${PLOTCOST} 내고 넓히기</button></div>`);
+}
+function guard(){ if(!isOpen()){ toast('🔒 농장 문이 닫혀 있어요'); return false; } return true; }
+function plant(i,c){
+  if(!guard()) return;
+  const gold=c==='gold'; let crop=c;
+  if(gold){ crop=['carrot','tomato','pump'][rand(0,2)]; S.seeds.gold--; } else S.seeds[c]--;
+  S.plots[i]={crop, plantedAt:now(), wateredAt:0, gold};
+  after(`${CROPS[crop].icon} ${josa((gold?'황금 ':'')+CROPS[crop].name,'을','를')} 심었어요! 물을 주세요.`); openPop(i); bump('rSeed');
+}
+function water(i){ if(!guard()) return; S.water--; S.plots[i].wateredAt=now(); after('💧 물을 줬어요. 이제 무럭무럭 자라요!'); openPop(i); bump('rWater'); }
+function fertilize(i){ if(!guard()) return; S.fert--; S.plots[i].wateredAt=now()-CROPS[S.plots[i].crop].hours*H; after('✨ 비료를 뿌렸더니 쑥쑥 다 자랐어요!'); openPop(i); bump('rFert'); }
+function harvest(i){
+  if(!guard()) return;
+  const p=S.plots[i], c=CROPS[p.crop]; let kg=rand(c.kg[0],c.kg[1]); if(kg%10===0) kg+=1;
+  S.barn.push({crop:p.crop, kg, gold:p.gold});
+  S.plots[i]=null; S.harvests++; selPlot=null; closePop();
+  after(`🧺 ${p.gold?'황금 ':''}${c.name} ${fmtNum(kg,1)}kg 수확! 시장에서 팔아 보세요.`);
+  if(tab==='m') drawSide();
+}
+function buyPlot(){ if(!guard()) return; if(S.coins<PLOTCOST) return; S.coins-=PLOTCOST; S.plotsN++; closePop(); after('🪓 밭이 하나 늘었어요!'); bump('rCoin'); }
+function after(msg){ save(); drawTop(); drawWorld(); syncAnimals(); if(msg) toast(msg); }
+let toastT;
+function toast(m){ let t=$('toast'); if(!t){ t=document.createElement('div'); t.className='toast'; t.id='toast'; $('scene').appendChild(t); }
+  t.textContent=m; t.style.opacity=1; clearTimeout(toastT); toastT=setTimeout(()=>t.style.opacity=0,2600); }
+
+/* ================== 오른쪽 패널 ================== */
+let tab='q', cur=null;
+document.querySelector('.tabs').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; tab=b.dataset.t; cur=null;
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); drawSide(); };
+function lockBox(){ return `<div class="lockmsg"><div class="big">🔒</div><h3>농장 문이 닫혔어요</h3><p>선생님이 농장을 열어 주면 문제를 풀고 농사를 지을 수 있어요.<br>그동안 작물은 계속 자라요. 내 농장을 구경해 보세요!</p></div>`; }
+function drawSide(){
+  if(!S) return;
+  if(!isOpen()){ $('body').innerHTML=lockBox(); return; }
+  if(tab==='q') return drawQ();
+  if(tab==='m') return drawMarket();
+  return drawShop();
+}
+function drawQ(){
+  if(cur&&cur.type==='q') return;
+  $('body').innerHTML=`<div class="pickq">
+    <button class="qbtn easy" data-h="0"><b>💧 쉬운 문제</b><small>소수 한 자리 수 × 자연수 · 맞히면 물 1통</small></button>
+    <button class="qbtn hard" data-h="1"><b>🌱 어려운 문제</b><small>소수 × 소수 · 맞히면 씨앗 1개 + 물 1통</small></button></div>
+    <div class="combo">연속 정답 ${S.combo}/3 → 3번 연속이면 ✨ 비료 또는 황금 씨앗!</div>
+    <div class="cdots">${[0,1,2].map(k=>`<span class="${k<S.combo?'on':''}">${k<S.combo?'★':''}</span>`).join('')}</div>
+    <p style="color:var(--muted);font-size:15px;margin-top:14px">💡 작물은 물을 준 뒤 실제 시간이 지나야 자라요.<br>🥕 당근 하루 · 🍅 토마토 이틀 · 🎃 호박 사흘</p>`;
+  document.querySelectorAll('.qbtn').forEach(b=>b.onclick=()=>askQ(b.dataset.h==='1'));
+}
+function askQ(hard){
+  const q=makeQ(hard); cur={type:'q'};
+  $('body').innerHTML=`<div class="qcard"><span class="kind" style="background:${hard?'#c4572e':'var(--blue)'}">${hard?'🌱 어려운 문제':'💧 쉬운 문제'}</span><br>
+    ${vertHTML(q)}<br><button class="go" id="ok">확인 ✔</button> <button class="back" id="bk">다른 문제</button><div class="fb" id="fb"></div></div>`;
+  $('ans').focus(); $('ans').onkeydown=e=>{ if(e.key==='Enter') $('ok').click(); };
+  $('bk').onclick=()=>{ cur=null; drawQ(); };
+  $('ok').onclick=()=>{
+    if(!guard()) return drawSide();
+    const v=$('ans').value.trim(); if(!/^\d+(\.\d+)?$/.test(v)){ $('fb').className='fb no'; $('fb').textContent='숫자로 답을 써 주세요.'; return; }
+    $('ok').disabled=true; $('ans').disabled=true;
+    let msg;
+    if(isCorrect(v,q)){
+      S.water++; S.right++; bump('rWater'); S.combo++;
+      let got='💧 물 1통';
+      if(hard){ const c=['carrot','carrot','tomato','tomato','pump'][rand(0,4)]; S.seeds[c]++; got+=` + ${CROPS[c].icon} ${CROPS[c].name} 씨앗`; bump('rSeed'); }
+      if(S.combo>=3){ S.combo=0; if(Math.random()<.5){ S.fert++; got+=' + ✨ 비료!'; bump('rFert'); } else { S.seeds.gold++; got+=' + 🌟 황금 씨앗!'; bump('rSeed'); } }
+      msg=`<span class="fb ok">⭕ 정답! ${got}</span>`;
+    }else{ S.combo=0; S.wrong++; msg=`<span class="fb no">❌ 아쉬워요. 정답은 ${fmtAns(q)}</span>`; }
+    $('fb').outerHTML=`<div class="fb">${msg}</div>`;
+    after(); setTimeout(()=>{ cur=null; if(tab==='q') drawQ(); },1600);
+  };
+}
+function drawMarket(){
+  if(cur&&cur.type==='sell') return;
+  const list=S.barn.map((it,k)=>{ const c=CROPS[it.crop], pr=priceOf(it);
+    return `<div class="item"><span class="ic">${c.icon}</span><span class="tx"><b>${it.gold?'✨황금 ':''}${c.name} ${fmtNum(it.kg,1)}kg</b>1kg에 ${pr}코인</span><button data-k="${k}">팔기</button></div>`; }).join('');
+  $('body').innerHTML=`<div class="h">🧺 내 창고</div><div class="items" id="items">${list||'<div class="empty">아직 수확한 작물이 없어요.<br>밭에서 다 자란 작물(❗)을 눌러 수확해요.</div>'}</div>
+    <p style="color:var(--muted);font-size:15px;margin-top:12px">💡 팔 때 받을 코인을 직접 계산해요. 틀리면 상인이 절반만 줘요!</p>`;
+  document.querySelectorAll('#items button').forEach(b=>b.onclick=()=>sell(+b.dataset.k));
+}
+function sell(k){
+  const it=S.barn[k], c=CROPS[it.crop], pr=priceOf(it);
+  const prV = Math.round(pr*10), q={x:{v:prV%10?prV:prV/10, d:prV%10?1:0}, y:{v:it.kg,d:1}};
+  cur={type:'sell'};
+  $('body').innerHTML=`<div class="sellq"><div style="font-size:50px">🧑‍🌾</div>
+    <p>"${josa((it.gold?'황금 ':'')+c.name,'은','는')} <b>1kg에 ${pr}코인</b>이야.<br>네 ${josa(c.name,'은','는')} <b>${fmtNum(it.kg,1)}kg</b>이니까… 몇 코인을 줘야 할까?"</p>
+    <input class="ans" id="ans" inputmode="decimal" autocomplete="off" maxlength="7"> 코인<br>
+    <button class="go" id="ok">이만큼 주세요!</button> <button class="back" id="bk">취소</button><div class="fb" id="fb"></div></div>`;
+  $('ans').focus(); $('ans').onkeydown=e=>{ if(e.key==='Enter') $('ok').click(); };
+  $('bk').onclick=()=>{ cur=null; drawMarket(); };
+  $('ok').onclick=()=>{
+    if(!guard()) return drawSide();
+    const v=$('ans').value.trim(); if(!/^\d+(\.\d+)?$/.test(v)){ $('fb').className='fb no'; $('fb').textContent='숫자로 써 주세요.'; return; }
+    $('ok').disabled=true;
+    const right=fmtAns(q), val=parseFloat(right);
+    S.barn.splice(k,1);
+    if(isCorrect(v,q)){ S.coins+=val; S.xp++; $('fb').className='fb ok'; $('fb').innerHTML=`⭕ 정확해요! ${pr} × ${fmtNum(it.kg,1)} = ${right} → 🪙 ${right}코인`; }
+    else{ const half=Math.round(val*5)/10; S.coins+=half; $('fb').className='fb no'; $('fb').innerHTML=`❌ 계산이 틀렸어요. ${pr} × ${fmtNum(it.kg,1)} = ${right}<br>상인이 절반인 🪙 ${half}코인만 줬어요.`; }
+    bump('rCoin'); after(); setTimeout(()=>{ cur=null; if(tab==='m') drawMarket(); },2600);
+  };
+}
+function drawShop(){
+  const seed=c=>`<div class="item"><span class="ic">${CROPS[c].icon}</span><span class="tx"><b>${CROPS[c].name} 씨앗</b>${CROPS[c].hours/24}일이면 다 자라요 · 가진 것 ${S.seeds[c]}개</span><button data-b="${c}" ${S.coins>=CROPS[c].seedCost?'':'disabled'}>🪙 ${CROPS[c].seedCost}</button></div>`;
+  $('body').innerHTML=`<div class="h">🌱 씨앗</div><div class="items" id="shop">${seed('carrot')}${seed('tomato')}${seed('pump')}</div>
+    <div class="h">🏡 농장 꾸미기</div><div class="items" id="shop2">
+      ${Object.entries(ANIMALS).map(([k,A])=>`<div class="item"><span class="ic">${A.icon}</span><span class="tx"><b>${A.name} 한 마리</b>우리에서 뛰어놀아요 · 동물 ${S.animals.length}/${MAXANIMALS}</span><button data-b="an-${k}" ${S.coins>=A.cost&&S.animals.length<MAXANIMALS?'':'disabled'}>🪙 ${A.cost}</button></div>`).join('')}
+      <div class="item"><span class="ic">🟫</span><span class="tx"><b>밭 넓히기</b>지금 ${S.plotsN}칸 / 최대 ${MAXPLOTS}칸</span><button data-b="plot" ${S.coins>=PLOTCOST&&S.plotsN<MAXPLOTS?'':'disabled'}>🪙 ${PLOTCOST}</button></div></div>`;
+  document.querySelectorAll('#shop button,#shop2 button').forEach(b=>b.onclick=()=>{
+    if(!guard()) return drawSide();
+    const t=b.dataset.b;
+    if(t.startsWith('an-')){ const k=t.slice(3), A=ANIMALS[k]; S.coins-=A.cost; S.animals.push(k); after(`${A.icon} ${A.name}이(가) 농장에 왔어요!`); }
+    else if(t==='plot'){ S.coins-=PLOTCOST; S.plotsN++; after('🪓 밭이 하나 늘었어요!'); }
+    else { S.coins-=CROPS[t].seedCost; S.seeds[t]++; after(`${CROPS[t].icon} ${CROPS[t].name} 씨앗을 샀어요!`); }
+    bump('rCoin'); drawShop();
+  });
+}
+
+/* ================== 접속 ================== */
+let wasOpen=null;
+function onMeta(m){
+  META=m||{}; const o=isOpen();
+  if(wasOpen!==null && o!==wasOpen){ cur=null; closePop(); toast(o?'🔓 선생님이 농장 문을 열었어요!':'🔒 농장 문이 닫혔어요. 이제 구경만 할 수 있어요.'); }
+  wasOpen=o; if(o && S && !S.saved){ S.saved=1; save(); }
+  drawTop(); drawSide(); drawWorld();
+}
+setInterval(()=>{ if(!S) return; const o=isOpen(); if(o!==wasOpen) onMeta(META); else drawTop(); }, 5000);
+async function join(code,num){
+  $('jMsg').textContent='';
+  if(!/^\d{4}$/.test(code)){ $('jMsg').textContent='반 코드 숫자 4개를 넣어 주세요.'; return; }
+  if(!num){ $('jMsg').textContent='내 번호를 넣어 주세요.'; return; }
+  $('jGo').disabled=true;
+  try{
+    const mSnap=await db.ref(`farmClasses/${code}/meta`).get();
+    if(!mSnap.exists()){ $('jMsg').textContent='그런 반 코드가 없어요. 다시 확인해 주세요.'; return; }
+    const m=mSnap.val(), nums=parseNums(m.nums);
+    if(!nums.has(num)){ $('jMsg').textContent='우리 반 번호가 아니에요. 번호를 확인해 주세요.'; return; }
+    CODE=code; NUM=num; try{ localStorage.setItem('mathFarmJoin', JSON.stringify({code,num})); }catch(e){}
+    const fSnap=await db.ref(`farmClasses/${code}/farms/${num}`).get();
+    S=normalize(fSnap.val()) || fresh();
+    if(fSnap.exists()) S.saved=1;
+    $('join').remove();
+    db.ref(`farmClasses/${code}/meta`).on('value', s=>onMeta(s.val()));
+    startWorld();
+  }catch(e){ console.error(e); $('jMsg').textContent='연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; }
+  finally{ const g=$('jGo'); if(g) g.disabled=false; }
+}
+function logout(){ try{ localStorage.removeItem('mathFarmJoin'); }catch(e){} location.reload(); }
+$('jGo').onclick=()=>join($('jCode').value.trim(), parseInt($('jNum').value,10));
+$('jNum').onkeydown=e=>{ if(e.key==='Enter') $('jGo').click(); };
+try{ const j=JSON.parse(localStorage.getItem('mathFarmJoin')); if(j){ $('jCode').value=j.code; $('jNum').value=j.num; } }catch(e){}
+
+Object.assign(window,{plant,water,fertilize,harvest,buyPlot,closePop,logout});
+window.__t={screenOf, get S(){return S}, after, drawTop};
+const modelsP=loadModels();
+function startWorld(){ modelsP.then(()=>{ const l=$('loading'); if(l) l.remove(); initWorld(); }).catch(e=>{ $('loading').textContent='농장을 불러오지 못했어요 😢 새로고침해 주세요'; console.error(e); }); }
+setInterval(drawWorld, 60*1000);
+
+</script>
+</body>
+</html>
