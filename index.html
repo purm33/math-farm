@@ -179,6 +179,12 @@ const firebaseConfig = {
   .stklist div{background:#fff6e6;border-radius:12px;padding:6px 10px;font-size:15px}
   .stklist b{font-family:'Jua';font-weight:400}
   .visit .sk{background:#ffb02e;color:#2f2a22}
+  .works{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .wk{font-family:'Jua';font-size:19px;background:#fff1da;color:var(--ink);border:3px solid #f0c98a;border-radius:16px;padding:10px;text-align:left;line-height:1.3}
+  .wk b{font-weight:400;color:#c4572e;font-size:15px;margin-left:4px}
+  .wk small{display:block;font-family:'Gowun Dodum',sans-serif;font-size:13px;color:var(--muted);margin-top:3px}
+  .wk.lock{background:#eee6d6;border-color:#e2d6bd;color:#8a7d66}
+  .wk:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -215,6 +221,13 @@ const CROPS = {
   tomato:{name:'토마토', icon:'🍅', hours:48, price:2.5, kg:[12,36], seedCost:8},
   pump:  {name:'호박', icon:'🎃', hours:72, price:1.8, kg:[35,98], seedCost:12},
   egg:   {name:'달걀', icon:'🥚', price:0.6, unit:'개', d:0},
+  cake:  {name:'당근 케이크', icon:'🍰', price:4.5, unit:'개', d:0},
+  pizza: {name:'토마토 피자', icon:'🍕', price:5.5, unit:'개', d:0},
+  pie:   {name:'호박 파이', icon:'🥧', price:6.5, unit:'개', d:0},
+  ruby:  {name:'루비', icon:'🔴', price:3.5, unit:'개', d:0},
+  sapph: {name:'사파이어', icon:'🔵', price:4.5, unit:'개', d:0},
+  emer:  {name:'에메랄드', icon:'🟢', price:5.5, unit:'개', d:0},
+  dia:   {name:'다이아몬드', icon:'💎', price:8.5, unit:'개', d:0},
   milk:  {name:'우유', icon:'🥛', price:1.5, unit:'L', d:1}
 };
 const UNIT=c=>c.unit||'kg', DIG=c=>c.d==null?1:c.d;
@@ -1146,6 +1159,65 @@ function unitQ(idx, hard){
   if(!U.gen){ const q=makeQ(hard); return {vert:q, show:fmtAns(q), check:v=>/^\d+(\.\d+)?$/.test(String(v).trim()) && isCorrect(v,q)}; }
   return U.gen(hard);
 }
+
+/* ================== 마을 일: 🍞 빵집(1-6부터) · ⛏️ 광산(2-5부터) ================== */
+const WORK={ bake:{need:5, name:'빵집', icon:'🍞', vk:5, max:3}, mine:{need:10, name:'광산', icon:'⛏️', vk:10, max:3} };
+const BAKE={carrot:['cake','당근 케이크'], tomato:['pizza','토마토 피자'], pump:['pie','호박 파이']};
+const todayKey=()=>{ const d=new Date(now()); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
+function workLeft(t){ const D=S.daily||{}; return WORK[t].max-((D.d===todayKey()?D[t]:0)||0); }
+function workUse(t){ const k=todayKey(); if(!S.daily||S.daily.d!==k) S.daily={d:k}; S.daily[t]=(S.daily[t]||0)+1; }
+function bakeCrop(){ return (S.barn||[]).findIndex(it=>BAKE[it.crop] && it.kg>=10); }
+function drawWork(){
+  const st=S.stage||0; let h='';
+  for(const t of ['bake','mine']){ const W=WORK[t];
+    if(st<W.need){ h+=`<div class="wk lock">🔒 ${W.icon} ${W.name}<small>${UNITS[W.need].t}이 열리면 다리 건너 ${VILLAGE[W.vk].b}에서 할 수 있어요</small></div>`; continue; }
+    const left=workLeft(t), ci=t==='bake'?bakeCrop():0;
+    const sub= t==='bake' ? (ci<0?'창고에 1kg 넘는 당근·토마토·호박이 있어야 해요':`창고 작물로 빵 굽기 · 분수로 재료 재기`) : '광석 무게를 계산하면 보석이 나와요';
+    h+=`<button class="wk" data-w="${t}" ${left>0&&ci>=0?'':'disabled'}>${W.icon} ${W.name} <b>오늘 ${left}/${W.max}</b><small>${sub}</small></button>`; }
+  return `<div class="works">${h}</div>`;
+}
+function workQ(t){
+  if(t==='bake'){ let b=r2(2,8), d=r2(2,9); while(d===b) d=r2(2,9); const a=r2(1,b-1), c=r2(1,d-1), it=pickOne(['밀가루','우유','설탕','버터']), it2=pickOne(['밀가루','우유','설탕']);
+    const q=frQ(`반죽에 ${it} ${FRC(a,b)}컵과 ${it===it2?'':it2+' '}${FRC(c,d)}컵을 넣어요.<br>모두 몇 컵일까요?`, a*d+c*b, b*d); q.hint='예) 5/6 또는 1 1/4처럼 써요'; return q; }
+  const deep=Math.random()<.4, A=r2(11,49), n=r2(2,9);
+  if(!deep) return {html:`광석 한 개가 <b>${fmtNum(A,1)} kg</b>이에요.<br>${n}개를 캐면 모두 몇 kg일까요?`, show:fmtNum(A*n,1), check:v=>sameVal(v,A*n,10)};
+  const B=r2(12,29); return {html:`깊은 굴의 광석은 한 개가 <b>${fmtNum(A,1)} kg</b>이고<br>무게가 <b>${fmtNum(B,1)}배</b>로 무거워졌어요. 몇 kg일까요?`, show:fmtNum(A*B,2), check:v=>sameVal(v,A*B,100)};
+}
+function workTrip(k, emo){
+  if(!hero||!villageReady||!vObjs[k]||cutting) return; const V=VILLAGE[k], BZ=STREAM_Z;
+  const step=(pos,extra)=>JOBS.push(Object.assign({i:'wk'+JOBS.length+Math.random(), pos, anim:null, at:0, dur:.01, fn:()=>{}, walk:3.4}, extra||{}));
+  const bx=V.x+(V.x<-7?1:-1)*(V.s*.45+.4), bz=V.z-V.s*.35;
+  step({x:-7,z:BZ-1.9}); step({x:-7,z:BZ+1.9}); step({x:bx,z:bz});
+  step({x:bx,z:bz},{anim:'interact-right', face:Math.atan2(V.x-bx,V.z-bz), at:.5, dur:1.2, fn:()=>fxAtPos({x:V.x,z:V.z},emo)});
+  step({x:-7,z:BZ+1.9}); step({x:-7,z:BZ-1.9});
+}
+function askWork(t){
+  if(!guard()) return; const W=WORK[t];
+  if(workLeft(t)<=0){ toast(`${W.icon} 오늘 ${W.name} 일은 다 했어요. 내일 또 와요!`); return; }
+  const ci= t==='bake'? bakeCrop() : 0; if(ci<0){ toast('🧺 창고에 빵 재료(당근·토마토·호박 1kg 이상)가 없어요'); return; }
+  const q=workQ(t); cur={type:'q'};
+  const crop= t==='bake'? S.barn[ci].crop : null;
+  $('body').innerHTML=`<div class="qcard"><span class="kind" style="background:${t==='bake'?'#c77d2e':'#5b6b7a'}">${W.icon} ${W.name}${t==='bake'?` · ${CROPS[crop].icon} → ${CROPS[BAKE[crop][0]].icon} ${BAKE[crop][1]}`:''}</span><br>
+    <div class="qtext">${q.html}</div><input class="tans" id="ans" autocomplete="off" maxlength="12">${q.hint?`<div class="hint" style="margin-top:6px">${q.hint}</div>`:''}
+    <br><button class="go" id="ok">확인 ✔</button> <button class="back" id="bk">돌아가기</button><div class="fb" id="fb"></div></div>`;
+  $('ans').focus(); $('ans').onkeydown=e=>{ if(e.key==='Enter') $('ok').click(); };
+  $('bk').onclick=()=>{ cur=null; drawQ(); };
+  $('ok').onclick=()=>{
+    if(!guard()) return drawSide();
+    const v=$('ans').value.trim(); if(!readAns(v)){ $('fb').className='fb no'; $('fb').textContent='숫자나 분수로 답을 써 주세요.'; return; }
+    $('ok').disabled=true; $('ans').disabled=true; workUse(t); let msg;
+    if(q.check(v)){
+      S.right=(S.right||0)+1;
+      if(t==='bake'){ const it=S.barn[ci]; it.kg-=10; if(it.kg<=0) S.barn.splice(ci,1); const n=rand(2,3), key=BAKE[crop][0];
+        S.barn.push({crop:key, kg:n, gold:false}); msg=`⭕ 정답! 오븐에서 ${CROPS[key].icon} ${CROPS[key].name} ${n}개가 나왔어요! (작물 1kg 사용) 시장에서 팔 수 있어요`; workTrip(5,CROPS[key].icon); }
+      else { const r=Math.random(), key= r<.08?'dia': r<.3?'emer': r<.6?'sapph':'ruby', n=key==='dia'?1:rand(1,3);
+        S.barn.push({crop:key, kg:n, gold:false}); msg=`⭕ 정답! ${CROPS[key].icon} ${CROPS[key].name} ${n}개를 캤어요! 시장에서 팔 수 있어요`; workTrip(10,CROPS[key].icon); }
+      $('fb').outerHTML=`<div class="fb"><span class="fb ok">${msg}</span></div>`;
+    } else { S.wrong=(S.wrong||0)+1; $('fb').outerHTML=`<div class="fb"><span class="fb no">❌ ${t==='bake'?'앗, 빵이 부풀지 않았어요':'광석이 부서졌어요'}. 정답은 ${q.show}</span></div>`; }
+    after(); setTimeout(()=>{ cur=null; if(tab==='q') drawQ(); }, 2600);
+  };
+}
+
 function drawQ(){
   if(cur&&cur.type==='q') return;
   const st=S.stage||0, U=UNITS[st];
@@ -1153,6 +1225,7 @@ function drawQ(){
       <div class="ub"><span style="width:${Math.min(100,(S.unitRight||0)/UNIT_GOAL*100)}%"></span></div>
       <div class="hint">${(S.master||{})[st]?`🏅 이 단원 마스터! (${S.unitRight||0}문제 맞힘) 계속 풀며 물과 씨앗을 모아요`:`이 단원 문제 ${S.unitRight||0}/${UNIT_GOAL} 맞히면 🏅 <b>단원 마스터</b> + 황금 씨앗!`}<br>다음 단원은 선생님이 열어 주면 다리 건너 마을에 새 건물이 생겨요 🌉</div>
       <div class="umap">${UNITS.map((u,k)=>`<span class="${k<st?'done':k===st?'now':''}" title="${u.t} ${u.n}">${(S.master||{})[k]?'🏅':k+1>6?k-5:k+1}</span>`).join('')}</div></div>
+    ${drawWork()}
     <div class="pickq">
     ${GEO.has(st)?`<p style="margin:0 0 8px;color:var(--ink)">📐 도형 단원은 교과서로 공부해요.<br>그동안 <b>앞에서 배운 계산 단원 복습</b> 문제가 나와요!</p>`:''}
     <button class="qbtn easy" data-h="0"><b>💧 쉬운 문제</b><small>${GEO.has(st)?'계산 단원 복습':U.e} · 맞히면 물 1통</small></button>
@@ -1161,6 +1234,7 @@ function drawQ(){
     <div class="cdots">${[0,1,2].map(k=>`<span class="${k<S.combo?'on':''}">${k<S.combo?'★':''}</span>`).join('')}</div>
     <p style="color:var(--muted);font-size:14px;margin-top:10px">💡 앞 계산 단원 복습 문제도 가끔 나와요.</p>`;
   document.querySelectorAll('.qbtn').forEach(b=>b.onclick=()=>askQ(b.dataset.h==='1'));
+  document.querySelectorAll('.wk[data-w]').forEach(b=>b.onclick=()=>askWork(b.dataset.w));
 }
 function askQ(hard){
   const st=S.stage||0, calcPrev=[...Array(st).keys()].filter(k=>!GEO.has(k)), geo=GEO.has(st), review= geo || (calcPrev.length>0 && Math.random()<.25), idx= review? calcPrev[rand(0,calcPrev.length-1)] : st, U=UNITS[idx];
