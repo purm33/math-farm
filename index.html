@@ -1085,7 +1085,7 @@ function drawQ(){
   const st=S.stage||0, U=UNITS[st];
   $('body').innerHTML=`<div class="unitbox"><div class="ut">📘 ${U.t} · ${U.n}</div>
       <div class="ub"><span style="width:${Math.min(100,(S.unitRight||0)/UNIT_GOAL*100)}%"></span></div>
-      <div class="hint">${(S.master||{})[st]?`🏅 이 단원 마스터! (${S.unitRight}문제 맞힘) 계속 풀며 물과 씨앗을 모아요`:`이 단원 문제 ${S.unitRight}/${UNIT_GOAL} 맞히면 🏅 <b>단원 마스터</b> + 황금 씨앗!`}<br>다음 단원은 선생님이 열어 주면 다리 건너 마을에 새 건물이 생겨요 🌉</div>
+      <div class="hint">${(S.master||{})[st]?`🏅 이 단원 마스터! (${S.unitRight||0}문제 맞힘) 계속 풀며 물과 씨앗을 모아요`:`이 단원 문제 ${S.unitRight||0}/${UNIT_GOAL} 맞히면 🏅 <b>단원 마스터</b> + 황금 씨앗!`}<br>다음 단원은 선생님이 열어 주면 다리 건너 마을에 새 건물이 생겨요 🌉</div>
       <div class="umap">${UNITS.map((u,k)=>`<span class="${k<st?'done':k===st?'now':''}" title="${u.t} ${u.n}">${(S.master||{})[k]?'🏅':k+1>6?k-5:k+1}</span>`).join('')}</div></div>
     <div class="pickq">
     <button class="qbtn easy" data-h="0"><b>💧 쉬운 문제</b><small>${U.e} · 맞히면 물 1통</small></button>
