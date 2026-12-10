@@ -188,8 +188,11 @@ const H = 3600*1000;
 const CROPS = {
   carrot:{name:'당근', icon:'🥕', hours:24, price:3,   kg:[12,39], seedCost:4},
   tomato:{name:'토마토', icon:'🍅', hours:48, price:2.5, kg:[12,36], seedCost:8},
-  pump:  {name:'호박', icon:'🎃', hours:72, price:1.8, kg:[35,98], seedCost:12}
+  pump:  {name:'호박', icon:'🎃', hours:72, price:1.8, kg:[35,98], seedCost:12},
+  egg:   {name:'달걀', icon:'🥚', price:0.6, unit:'개', d:0},
+  milk:  {name:'우유', icon:'🥛', price:1.5, unit:'L', d:1}
 };
+const UNIT=c=>c.unit||'kg', DIG=c=>c.d==null?1:c.d;
 const MAXPLOTS = 12, PLOTCOST = 15, CHICKCOST = 20;
 const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
 const $=id=>document.getElementById(id);
@@ -197,7 +200,7 @@ const $=id=>document.getElementById(id);
 let MY=null, VISIT=0, FR={}, LIKES={}, TREE={round:1, goal:30, drops:{}};
 function fresh(){
   const t=now();
-  return {coins:10, water:2, fert:0, seeds:{carrot:2,tomato:1,pump:0,gold:0}, combo:0, xp:0, harvests:0, right:0, wrong:0,
+  return {coins:10, water:2, fert:0, feed:2, fed:[0], seeds:{carrot:2,tomato:1,pump:0,gold:0}, combo:0, xp:0, harvests:0, right:0, wrong:0,
     plotsN:6, animals:['chicken'], barn:[],
     plots:[{crop:'carrot', plantedAt:t-30*H, wateredAt:t-30*H, gold:false}, null,null,null,null,null,null,null,null,null,null,null]};  // 환영 선물: 다 자란 당근 한 칸
 }
@@ -213,6 +216,7 @@ function normalize(raw){
   if(!raw) return null;
   const P=raw.plots||{}; raw.plots=Array.from({length:12},(_,i)=>P[i]||null);
   raw.barn=raw.barn?Object.values(raw.barn):[]; raw.animals=raw.animals?Object.values(raw.animals):['chicken'];
+  { const FD=raw.fed||{}; raw.fed=raw.animals.map((_,k)=>FD[k]||0); } if(raw.feed==null) raw.feed=2;
   raw.seeds=Object.assign({carrot:0,tomato:0,pump:0,gold:0},raw.seeds||{});
   ['coins','water','fert','combo','xp','harvests','right','wrong'].forEach(k=>raw[k]=raw[k]||0); raw.plotsN=raw.plotsN||6;
   return raw;
@@ -412,6 +416,7 @@ function pick(e){
   return null;
 }
 function onPick(e){
+  { const k=pickAnimal(e); if(k!==null){ selPlot=null; drawWorld(); return openAnimal(k); } }
   const i=pick(e); if(i===null){ closePop(); selPlot=null; drawWorld(); return; }
   if(i===S.plotsN){ selPlot=null; drawWorld(); openPopBuy(); return; }
   selPlot=i; drawWorld(); openPop(i);
@@ -432,6 +437,7 @@ function buildCrop(p, gr, holder){
   });
 }
 function drawWorld(){
+  if(worldReady && animals.length) animalMarks();
   if(!worldReady||!S) return;
   plotObjs.forEach((po,i)=>{
     const owned=i<S.plotsN, isGhost=i===S.plotsN&&i<MAXPLOTS;
@@ -464,6 +470,7 @@ function drawWorld(){
   scene.background=new THREE.Color(sky); scene.fog.color.setHex(sky); hemi.intensity=hi; sun.intensity=si;
 }
 function syncAnimals(){
+  setTimeout(()=>{ if(worldReady) animalMarks(); },0);
   if(!worldReady||!S) return;
   while(animals.length < S.animals.length){
     const raw=S.animals[animals.length], type=ANIMALS[raw]?raw:(OLD_ANIMAL[raw]||'chicken'), A=ANIMALS[type], g=LIB[A.model];
@@ -474,7 +481,7 @@ function syncAnimals(){
     const idle=mx.clipAction(clip('static')), move=mx.clipAction(clip('walk'));
     idle.play(); animals.push({type, o, mx, idle, move, target:null, wait:Math.random()*3});
   }
-  while(animals.length > S.animals.length){ const a=animals.pop(); scene.remove(a.o); }
+  while(animals.length > S.animals.length){ const a=animals.pop(); scene.remove(a.o); if(a.mark) scene.remove(a.mark); }
 }
 /* ================== 주인공 캐릭터 (Kenney Mini Characters, CC0) ================== */
 const HEROES=[['kk-hood-green','초록 두건'],['kk-hood-pink','빨강 두건'],['kk-hood-blue','파랑 두건'],['kk-hood-purple','보라 두건'],
@@ -537,7 +544,7 @@ function heroGo(i, act){   // 밭 앞으로 걸어가서 동작하기
 }
 function heroCheer(){ if(!hero||JOB||JOBS.length) return; hero.target=null; hero.then=null; hero.busy=1; heroPlay('emote-yes'); }
 function heroUpdate(dt){
-  fxUpdate(dt);
+  fxUpdate(dt); animalMarkUpdate(clock.elapsedTime);
   if(!hero) return; hero.mx.update(dt);
   if(JOB && JOB.t!=null){                          // 밭 앞에서 일하는 중
     JOB.t+=dt;
@@ -546,12 +553,13 @@ function heroUpdate(dt){
     return;
   }
   if(!JOB && JOBS.length){                         // 다음 일 하러 출발
-    JOB=JOBS.shift(); const {x,z}=plotPos(JOB.i);
-    hero.target={x:x-PLOT_W/2-.35, z:z+.35}; hero.busy=1; heroPlay('walk');
+    JOB=JOBS.shift();
+    if(JOB.pos){ JOB.pos=typeof JOB.i==='string'&&animals[+JOB.i.slice(1)]?penSpot(+JOB.i.slice(1)):JOB.pos; hero.target={x:JOB.pos.x, z:JOB.pos.z}; }
+    else { const {x,z}=plotPos(JOB.i); hero.target={x:x-PLOT_W/2-.35, z:z+.35}; } hero.busy=1; heroPlay('walk');
   }
   if(hero.target){
     const p=hero.o.position, dx=hero.target.x-p.x, dz=hero.target.z-p.z, d=Math.hypot(dx,dz);
-    if(d<.06){ hero.target=null; hero.o.rotation.y=Math.PI/2;   // 옆에서 밭을 보고 일하기 (얼굴도 보이게)
+    if(d<.06){ hero.target=null; hero.o.rotation.y=JOB&&JOB.face!=null?JOB.face:Math.PI/2;   // 옆에서 밭을 보고 일하기 (얼굴도 보이게)
       if(JOB){ JOB.t=0; if(hero.acts[JOB.anim]){ hero.cur=null; heroPlay(JOB.anim); } } else { hero.busy=0; heroPlay('idle'); } }
     else { const sp=Math.min(d, 3.4*dt); p.x+=dx/d*sp; p.z+=dz/d*sp;
       const ry=Math.atan2(dx,dz); hero.o.rotation.y += (((ry-hero.o.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI)*.25; }
@@ -684,8 +692,66 @@ function fxAt(i, emo){
   sp.position.set(x,1.2,z); scene.add(sp); FX.push({sp,t:0});
 }
 function fxUpdate(dt){ for(let k=FX.length-1;k>=0;k--){ const e=FX[k]; e.t+=dt; e.sp.position.y=1.2+e.t*1.4; e.sp.material.opacity=Math.max(0,1-e.t/1.1); e.sp.material.transparent=true; if(e.t>1.1){ scene.remove(e.sp); FX.splice(k,1); } } }
+
+/* ================== 동물 먹이주기 ================== */
+const FEEDCOST=2, GIFT_H=12;
+const GIFTS={ chicken:{icon:'🥚', text:'달걀'}, cow:{icon:'🥛', text:'우유'}, pig:{icon:'🪙', text:'코인 3개'}, bunny:{icon:'✨', text:'비료 1개'} };
+const fedAt=k=>(S.fed||[])[k]||0;
+function animalState(k){ const t=fedAt(k); if(!t) return 'hungry'; return now()-t>=GIFT_H*H ? 'gift' : 'full'; }
+function pickAnimal(e){
+  const r=R.domElement.getBoundingClientRect(); let best=null, bd=46;
+  animals.forEach((a,k)=>{ const v=a.o.position.clone(); v.y+=.4; v.project(cam);
+    const d=Math.hypot((v.x+1)/2*r.width-(e.clientX-r.left), (1-v.y)/2*r.height-(e.clientY-r.top)); if(d<bd){ bd=d; best=k; } });
+  return best;
+}
+function animalScreen(k){ const a=animals[k], v=a.o.position.clone(), r=R.domElement; v.y+=.4; v.project(cam); return {x:(v.x+1)/2*r.clientWidth, y:(1-v.y)/2*r.clientHeight}; }
+function openAnimal(k){
+  const a=animals[k]; if(!a) return; const A=ANIMALS[a.type], G=GIFTS[a.type], st=animalState(k), dis=canAct()?'':'disabled';
+  let html=`<h3>${A.icon} ${A.name}</h3>`;
+  if(VISIT) html+=`<p>${st==='hungry'?'배가 고파 보여요 🍽️':st==='gift'?'선물을 준비했대요 🎁':'배불러서 기분이 좋아요 💕'}</p>`;
+  else if(st==='hungry') html+=`<p>배가 고파요! 사료를 주면 하룻밤 뒤에 ${G.icon} ${G.text}을(를) 선물해요.</p>${canAct()?'':'<p style="color:#d9483b">🔒 지금은 구경만 할 수 있어요.</p>'}<div class="row"><button class="act" ${dis||((S.feed||0)>0?'':'disabled')} onclick="feedAnimal(${k})">🌾 사료 주기 (${S.feed||0})</button></div>${(S.feed||0)>0?'':'<p style="color:var(--muted)">사료는 상점에서 사요.</p>'}`;
+  else if(st==='full') html+=`<p>냠냠, 배불러요! 💕<br>${G.icon} 선물까지 ${leftText(GIFT_H*H-(now()-fedAt(k)))} 남았어요.</p>`;
+  else html+=`<p>고맙다고 ${G.icon} ${G.text}을(를) 준비했어요!</p><div class="row"><button class="act" ${dis} onclick="takeGift(${k})">🎁 선물 받기</button></div>`;
+  closePop();
+  const sc=$('scene'), p=animalScreen(k), W=sc.clientWidth, Hh=sc.clientHeight;
+  const d=document.createElement('div'); d.className='pcard'; d.id='pop';
+  d.innerHTML=`<button class="x" onclick="closePop()">✕</button>`+html; sc.appendChild(d);
+  let left=p.x-125, top=p.y+30; if(top+d.offsetHeight>Hh-8) top=p.y-30-d.offsetHeight;
+  d.style.left=Math.max(8,Math.min(W-258,left))+'px'; d.style.top=Math.max(8,top)+'px';
+}
+function penSpot(k){ const a=animals[k]; return {x:Math.max(PEN.x0+.4,Math.min(PEN.x1-.4,a.o.position.x)), z:PEN.z1+.55}; }
+function animalJob(k, fn, msg){
+  if(!guard()) return; closePop();
+  const key='a'+k; if(pendingAt(key)){ toast('🧑‍🌾 그 동물에게 할 일이 이미 있어요'); return; }
+  if(!hero){ fn(); return; }
+  JOBS.push({i:key, pos:penSpot(k), face:Math.PI, anim:'interact-right', fn}); if(msg && (JOB||JOBS.length>1)) toast(msg);
+}
+function feedAnimal(k){ animalJob(k, ()=>feedNow(k), '🌾 순서대로 먹이를 주러 가요'); }
+function takeGift(k){ animalJob(k, ()=>giftNow(k), '🎁 순서대로 선물을 받으러 가요'); }
+function feedNow(k){
+  if(!guard() || animalState(k)!=='hungry' || !(S.feed>0)) return;
+  S.feed--; S.fed=S.fed||[]; while(S.fed.length<S.animals.length) S.fed.push(0); S.fed[k]=now();
+  fxAtPos(animals[k].o.position,'💕'); after(`💕 ${ANIMALS[animals[k].type].name}이(가) 맛있게 먹었어요! 하룻밤 뒤에 선물을 줘요.`);
+}
+function giftNow(k){
+  if(!guard() || animalState(k)!=='gift') return;
+  const type=animals[k].type, G=GIFTS[type]; let msg;
+  if(type==='chicken'){ const n=rand(3,8); S.barn.push({crop:'egg', kg:n, gold:false}); msg=`🥚 달걀 ${n}개를 받았어요! 시장에서 팔 수 있어요.`; }
+  else if(type==='cow'){ let v=rand(12,35); if(v%10===0) v++; S.barn.push({crop:'milk', kg:v, gold:false}); msg=`🥛 우유 ${fmtNum(v,1)}L를 받았어요! 시장에서 팔 수 있어요.`; }
+  else if(type==='pig'){ S.coins+=3; bump('rCoin'); msg='🪙 돼지가 코인 3개를 찾아 줬어요!'; }
+  else { S.fert=(S.fert||0)+1; bump('rFert'); msg='✨ 토끼가 비료 1개를 줬어요!'; }
+  S.fed[k]=0; fxAtPos(animals[k].o.position, G.icon); after(msg); if(tab==='m') drawSide();
+}
+function fxAtPos(p, emo){ const sp=sprite(emo,'rgba(255,255,255,.9)','#000',64); sp.position.set(p.x,1.2,p.z); scene.add(sp); FX.push({sp,t:0}); }
+function animalMarks(){
+  animals.forEach((a,k)=>{ const st=animalState(k), want=st==='hungry'?'🍽️':st==='gift'?'🎁':'';
+    if(a.markE===want) return; if(a.mark){ scene.remove(a.mark); a.mark=null; } a.markE=want;
+    if(want){ a.mark=sprite(want,'#ffffff','#000',64); a.mark.scale.multiplyScalar(1.6); scene.add(a.mark); } });
+}
+function animalMarkUpdate(t){ animals.forEach(a=>{ if(a.mark) a.mark.position.set(a.o.position.x, ANIMALS[a.type].size+.75+Math.sin(t*3)*.08, a.o.position.z); }); }
+
 function buyPlot(){ if(!guard()) return; if(S.coins<PLOTCOST) return; S.coins-=PLOTCOST; S.plotsN++; closePop(); after('🪓 밭이 하나 늘었어요!'); bump('rCoin'); }
-function after(msg){ save(); drawTop(); drawWorld(); syncAnimals(); petSync(); if(msg) toast(msg); }
+function after(msg){ save(); drawTop(); drawWorld(); syncAnimals(); animalMarks(); petSync(); if(msg) toast(msg); }
 let toastT;
 function toast(m){ let t=$('toast'); if(!t){ t=document.createElement('div'); t.className='toast'; t.id='toast'; $('scene').appendChild(t); }
   t.textContent=m; t.style.opacity=1; clearTimeout(toastT); toastT=setTimeout(()=>t.style.opacity=0,2600); }
@@ -738,17 +804,17 @@ function askQ(hard){
 function drawMarket(){
   if(cur&&cur.type==='sell') return;
   const list=S.barn.map((it,k)=>{ const c=CROPS[it.crop], pr=priceOf(it);
-    return `<div class="item"><span class="ic">${c.icon}</span><span class="tx"><b>${it.gold?'✨황금 ':''}${c.name} ${fmtNum(it.kg,1)}kg</b>1kg에 ${pr}코인</span><button data-k="${k}">팔기</button></div>`; }).join('');
-  $('body').innerHTML=`<div class="h">🧺 내 창고</div><div class="items" id="items">${list||'<div class="empty">아직 수확한 작물이 없어요.<br>밭에서 다 자란 작물(❗)을 눌러 수확해요.</div>'}</div>
+    return `<div class="item"><span class="ic">${c.icon}</span><span class="tx"><b>${it.gold?'✨황금 ':''}${c.name} ${fmtNum(it.kg,DIG(c))}${UNIT(c)}</b>1${UNIT(c)}에 ${pr}코인</span><button data-k="${k}">팔기</button></div>`; }).join('');
+  $('body').innerHTML=`<div class="h">🧺 내 창고</div><div class="items" id="items">${list||'<div class="empty">아직 창고가 비었어요.<br>다 자란 작물(❗)을 수확하거나, 동물 선물(🎁)을 받아요.</div>'}</div>
     <p style="color:var(--muted);font-size:15px;margin-top:12px">💡 팔 때 받을 코인을 직접 계산해요. 틀리면 상인이 절반만 줘요!</p>`;
   document.querySelectorAll('#items button').forEach(b=>b.onclick=()=>sell(+b.dataset.k));
 }
 function sell(k){
   const it=S.barn[k], c=CROPS[it.crop], pr=priceOf(it);
-  const prV = Math.round(pr*10), q={x:{v:prV%10?prV:prV/10, d:prV%10?1:0}, y:{v:it.kg,d:1}};
+  const prV = Math.round(pr*10), q={x:{v:prV%10?prV:prV/10, d:prV%10?1:0}, y:{v:it.kg,d:DIG(c)}};
   cur={type:'sell'};
   $('body').innerHTML=`<div class="sellq"><div style="font-size:50px">🧑‍🌾</div>
-    <p>"${josa((it.gold?'황금 ':'')+c.name,'은','는')} <b>1kg에 ${pr}코인</b>이야.<br>네 ${josa(c.name,'은','는')} <b>${fmtNum(it.kg,1)}kg</b>이니까… 몇 코인을 줘야 할까?"</p>
+    <p>"${josa((it.gold?'황금 ':'')+c.name,'은','는')} <b>1${UNIT(c)}에 ${pr}코인</b>이야.<br>네 ${josa(c.name,'은','는')} <b>${fmtNum(it.kg,DIG(c))}${UNIT(c)}</b>이니까… 몇 코인을 줘야 할까?"</p>
     <input class="ans" id="ans" inputmode="decimal" autocomplete="off" maxlength="7"> 코인<br>
     <button class="go" id="ok">이만큼 주세요!</button> <button class="back" id="bk">취소</button><div class="fb" id="fb"></div></div>`;
   $('ans').focus(); $('ans').onkeydown=e=>{ if(e.key==='Enter') $('ok').click(); };
@@ -759,8 +825,8 @@ function sell(k){
     $('ok').disabled=true;
     const right=fmtAns(q), val=parseFloat(right);
     S.barn.splice(k,1);
-    if(isCorrect(v,q)){ S.coins+=val; S.xp++; $('fb').className='fb ok'; $('fb').innerHTML=`⭕ 정확해요! ${pr} × ${fmtNum(it.kg,1)} = ${right} → 🪙 ${right}코인`; }
-    else{ const half=Math.round(val*5)/10; S.coins+=half; $('fb').className='fb no'; $('fb').innerHTML=`❌ 계산이 틀렸어요. ${pr} × ${fmtNum(it.kg,1)} = ${right}<br>상인이 절반인 🪙 ${half}코인만 줬어요.`; }
+    if(isCorrect(v,q)){ S.coins+=val; S.xp++; $('fb').className='fb ok'; $('fb').innerHTML=`⭕ 정확해요! ${pr} × ${fmtNum(it.kg,DIG(c))} = ${right} → 🪙 ${right}코인`; }
+    else{ const half=Math.round(val*5)/10; S.coins+=half; $('fb').className='fb no'; $('fb').innerHTML=`❌ 계산이 틀렸어요. ${pr} × ${fmtNum(it.kg,DIG(c))} = ${right}<br>상인이 절반인 🪙 ${half}코인만 줬어요.`; }
     bump('rCoin'); after(); setTimeout(()=>{ cur=null; if(tab==='m') drawMarket(); },2600);
   };
 }
@@ -770,12 +836,14 @@ function drawShop(){
     <div class="h">🏡 농장 꾸미기</div><div class="items" id="shop2">
       ${Object.entries(ANIMALS).map(([k,A])=>`<div class="item"><span class="ic">${A.icon}</span><span class="tx"><b>${A.name} 한 마리</b>우리에서 놀아요 · 동물 ${S.animals.length}/${MAXANIMALS}</span><button data-b="an-${k}" ${S.coins>=A.cost&&S.animals.length<MAXANIMALS?'':'disabled'}>🪙 ${A.cost}</button></div>`).join('')}
       ${Object.entries(PETS).map(([k,P])=>`<div class="item"><span class="ic">${P.icon}</span><span class="tx"><b>반려${P.name}</b>${S.pet===k?'지금 함께 다녀요 💕':'내 캐릭터를 졸졸 따라다녀요'+(S.pet?' (지금 친구와 바꿔요)':'')}</span><button data-b="pet-${k}" ${S.pet!==k&&S.coins>=P.cost?'':'disabled'}>${S.pet===k?'함께해요':'🪙 '+P.cost}</button></div>`).join('')}
+      <div class="item"><span class="ic">🌾</span><span class="tx"><b>동물 사료 1포대</b>동물을 눌러 먹이를 줘요 · 가진 것 ${S.feed||0}포대</span><button data-b="feed" ${S.coins>=FEEDCOST?'':'disabled'}>🪙 ${FEEDCOST}</button></div>
       <div class="item"><span class="ic">🟫</span><span class="tx"><b>밭 넓히기</b>지금 ${S.plotsN}칸 / 최대 ${MAXPLOTS}칸</span><button data-b="plot" ${S.coins>=PLOTCOST&&S.plotsN<MAXPLOTS?'':'disabled'}>🪙 ${PLOTCOST}</button></div></div>`;
   document.querySelectorAll('#shop button,#shop2 button').forEach(b=>b.onclick=()=>{
     if(!guard()) return drawSide();
     const t=b.dataset.b;
     if(t.startsWith('pet-')){ const k=t.slice(4), P=PETS[k]; S.coins-=P.cost; S.pet=k; after(`${P.icon} 반려${P.name}가 생겼어요! 내 캐릭터를 따라다녀요.`); }
-    else if(t.startsWith('an-')){ const k=t.slice(3), A=ANIMALS[k]; S.coins-=A.cost; S.animals.push(k); after(`${A.icon} ${A.name}이(가) 농장에 왔어요!`); }
+    else if(t.startsWith('an-')){ const k=t.slice(3), A=ANIMALS[k]; S.coins-=A.cost; S.animals.push(k); (S.fed=S.fed||[]).push(0); after(`${A.icon} ${A.name}이(가) 농장에 왔어요!`); }
+    else if(t==='feed'){ S.coins-=FEEDCOST; S.feed=(S.feed||0)+1; after('🌾 사료를 한 포대 샀어요! 동물을 눌러 먹이를 줘요.'); }
     else if(t==='plot'){ S.coins-=PLOTCOST; S.plotsN++; after('🪓 밭이 하나 늘었어요!'); }
     else { S.coins-=CROPS[t].seedCost; S.seeds[t]++; after(`${CROPS[t].icon} ${CROPS[t].name} 씨앗을 샀어요!`); }
     bump('rCoin'); drawShop();
@@ -837,7 +905,7 @@ const treeSum=()=>Object.values(TREE.drops||{}).reduce((a,b)=>a+(+b||0),0);
 function socialDraw(){ if(tab==='f' && S) drawFriends(); if(VISIT) drawVisitBar(); }
 function resetFarmObjs(){
   JOBS.length=0; JOB=null; if(hero){ hero.target=null; hero.busy=0; }
-  animals.splice(0).forEach(a=>scene.remove(a.o));
+  animals.splice(0).forEach(a=>{ scene.remove(a.o); if(a.mark) scene.remove(a.mark); });
   if(pet){ scene.remove(pet.o); pet=null; }
   plotObjs.forEach(po=>po.key='~'); builtLv=0; closePop();
 }
@@ -910,7 +978,7 @@ function drawFriends(){
     <div class="flist">${nums.map(card).join('')}</div>`;
 }
 
-Object.assign(window,{visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
+Object.assign(window,{feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
 window.__t={screenOf, get S(){return S}, after, drawTop};
 const modelsP=loadModels();
 function startWorld(){ modelsP.then(()=>{ const l=$('loading'); if(l) l.remove(); initWorld(); }).catch(e=>{ $('loading').textContent='농장을 불러오지 못했어요 😢 새로고침해 주세요'; console.error(e); }); }
