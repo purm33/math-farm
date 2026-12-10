@@ -247,7 +247,7 @@ function normalize(raw){
   return raw;
 }
 function save(){
-  if(!S||!isOpen()||VISIT||PREVIEW) return;
+  if(!S||!isOpen()||VISIT||PREVIEW||VIEWER) return;
   const data=JSON.parse(JSON.stringify(S)); data.updated=firebase.database.ServerValue.TIMESTAMP; data.lv=level();
   db.ref(`farmClasses/${CODE}/farms/${NUM}`).set(data).catch(()=>toast('⚠️ 저장하지 못했어요. 농장 문이 닫혔는지 확인해요.'));
 }
@@ -514,7 +514,7 @@ function initWorld(){
   R.domElement.addEventListener('contextmenu', e=>e.preventDefault());
   R.domElement.addEventListener('wheel', e=>{ e.preventDefault(); zoomBy(e.deltaY>0?1.08:.93); }, {passive:false});
   buildNavPad();
-  worldReady = true; drawWorld(); syncAnimals(); loop(); buildVillage(); setTimeout(()=>toast(SEASONS[seasonNow()].msg),1200); if(S&&S.char&&!HEROES.some(h=>h[0]===S.char)) S.char=''; if(S&&S.char) heroSpawn(); else if(S) openPicker(true);
+  worldReady = true; drawWorld(); syncAnimals(); loop(); buildVillage(); setTimeout(()=>toast(SEASONS[seasonNow()].msg),1200); if(S&&S.char&&!HEROES.some(h=>h[0]===S.char)) S.char=''; if(S&&S.char) heroSpawn(); else if(S&&!VIEWER) openPicker(true);
 }
 /* ---------- 화면 이동 (버튼·끌기·휠·두 손가락) ---------- */
 const CAM0={tx:-1.4, tz:-1.1, zoom:1.08, yaw:0, tilt:Math.atan2(13.5,16.3)};
@@ -784,7 +784,7 @@ function screenOf(i){
 function drawTop(){ if(MY){ const v=S; S=MY; try{ drawTop0(); } finally{ S=v; } return; } drawTop0(); }
 function drawTop0(){
   if(!S) return;
-  $('who').innerHTML= PREVIEW? '👩‍🏫 미리보기' : `반 ${CODE} · ${NUM}번 <button onclick="logout()">바꾸기</button>`;
+  $('who').innerHTML= VIEWER? '👩‍🏫 선생님 구경 모드' : PREVIEW? '👩‍🏫 미리보기' : `반 ${CODE} · ${NUM}번 <button onclick="logout()">바꾸기</button>`;
   $('state').className='state '+(isOpen()?'open':'closed');
   $('state').textContent=isOpen()?('🟢 농장 열림'+(META.closeAt?` · ${Math.max(0,Math.ceil((META.closeAt-now())/60000))}분 남음`:'')):'🔒 농장 닫힘 · 구경만';
   $('rCoin').innerHTML=`🪙 ${fmtCoin(S.coins)}<small>코인</small>`;
@@ -792,6 +792,7 @@ function drawTop0(){
   $('rSeed').innerHTML=`🌱 ${S.seeds.carrot+S.seeds.tomato+S.seeds.pump+S.seeds.gold}<small>씨앗</small>`;
   $('rFert').innerHTML=`✨ ${S.fert||0}<small>비료</small> · 🌾 ${S.feed||0}<small>사료</small>`;
   $('rLv').textContent=`⭐ Lv.${level()}`;
+  if(VIEWER){ ['rCoin','rWater','rSeed','rFert','rLv'].forEach(id=>$(id).style.display='none'); const cb=document.querySelector('[onclick="openPicker()"]'); if(cb) cb.style.display='none'; }
   $('rSeed').title=`당근 ${S.seeds.carrot} · 토마토 ${S.seeds.tomato} · 호박 ${S.seeds.pump} · 황금 ${S.seeds.gold}`;
   { const U=UNITS[S.stage||0]; $('unitTitle').textContent=`5학년 ${U.t} · ${U.n}`; }
 }
@@ -831,7 +832,7 @@ function openPopBuy(){
   const i=S.plotsN; closePop(); selPlot=null;
   popAt(i,`<h3>밭 넓히기</h3><p>코인 ${PLOTCOST}개로 밭을 하나 더 만들어요.</p>${isOpen()?'':'<p style="color:#d9483b">🔒 지금은 구경만 할 수 있어요.</p>'}<div class="row"><button class="act" ${isOpen()&&S.coins>=PLOTCOST?'':'disabled'} onclick="buyPlot()">🪙 ${PLOTCOST} 내고 넓히기</button></div>`);
 }
-function guard(){ if(VISIT){ toast('👀 친구 농장은 구경만 할 수 있어요'); return false; } if(!isOpen()){ toast('🔒 농장 문이 닫혀 있어요'); return false; } return true; }
+function guard(){ if(VIEWER){ toast('👀 선생님 구경 모드예요'); return false; } if(VISIT){ toast('👀 친구 농장은 구경만 할 수 있어요'); return false; } if(!isOpen()){ toast('🔒 농장 문이 닫혀 있어요'); return false; } return true; }
 function plantNow(i,c){
   if(!guard()) return;
   if(S.plots[i] || !(S.seeds[c]>0)) return;
@@ -967,6 +968,7 @@ function viewVillage(){ closePop(); CAMGOAL={tx:-5, tz:13.5, zoom:1.15}; }
 // 레벨업: 다리를 건너가 새 건물 세우기
 let cutting=false;
 function setStage(k){
+  if(VIEWER){ if(!VISIT){ S.stage=k|0; buildVillage(); applySeason(); drawWorld(); } return; }
   k=Math.max(0,Math.min(UNITS.length-1,k|0));
   const T=MY||S; if(!T) return; const prev=T.stage||0; if(k===prev) return;
   T.stage=k; T.unitRight=0; if(!VISIT) save();
@@ -1278,6 +1280,7 @@ async function join(code,num){
 /* ================== 선생님 미리보기 (index.html?preview=단원번호) ================== */
 const PVQ=new URLSearchParams(location.search);
 const PREVIEW=PVQ.has('preview');
+const VIEWER=PVQ.has('view');   // 선생님 구경 모드: ?view=반코드&num=번호
 function pvBar(){
   let b=$('pvBar'); if(!b){ b=document.createElement('div'); b.id='pvBar'; b.style.cssText='position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:7;display:flex;gap:6px;align-items:center;background:rgba(47,42,34,.92);color:#fff;border-radius:999px;padding:6px 8px 6px 16px;font-family:Jua;font-size:18px;white-space:nowrap'; $('scene').appendChild(b); }
   const k=S.stage||0, U=UNITS[k];
@@ -1299,6 +1302,24 @@ function pvTour(){
     setStage((S.stage||0)+1); pvBar(); const w=setInterval(()=>{ if(!cutting){ clearInterval(w); pvBar(); setTimeout(next,1200); } },300); };
   setTimeout(next,1200);
 }
+
+async function startViewer(){
+  const code=PVQ.get('view')||'', n=parseInt(PVQ.get('num'),10)||0;
+  try{
+    const mSnap=await db.ref(`farmClasses/${code}/meta`).get();
+    if(!mSnap.exists()){ $('jMsg').textContent='반 코드를 찾지 못했어요.'; return; }
+    CODE=code; NUM=0; META=mSnap.val()||{};
+    S=fresh(); S.char=''; S.stage=META.unit||0; S.animals=[]; S.plots=Array(12).fill(null); S.plotsN=0;
+    $('join').remove(); tab='f';
+    db.ref(`farmClasses/${code}/meta`).on('value', s=>onMeta(s.val()));
+    socialStart(); startWorld();
+    document.querySelectorAll('.tabs button').forEach(b=>{ if(b.dataset.t!=='f') b.style.display='none'; else b.classList.add('on'); });
+    $('who').innerHTML='👩‍🏫 선생님 구경 모드';
+    const go=setInterval(()=>{ if(worldReady && villageReady && Object.keys(FR).length){ clearInterval(go); drawSide(); if(n && FR[n]) visit(n); else toast('👫 오른쪽에서 학생을 골라 농장을 구경해요'); } },300);
+    setTimeout(()=>clearInterval(go),20000);
+  }catch(e){ console.error(e); $('jMsg').textContent='연결하지 못했어요.'; }
+}
+
 function startPreview(){
   const k=Math.max(0,Math.min(UNITS.length-1,parseInt(PVQ.get('preview'),10)||0));
   CODE='미리보기'; NUM=0; META={open:true}; wasOpen=true;
@@ -1314,12 +1335,13 @@ function logout(){ try{ localStorage.removeItem('mathFarmJoin'); }catch(e){} loc
 $('jGo').onclick=()=>join($('jCode').value.trim(), parseInt($('jNum').value,10));
 $('jNum').onkeydown=e=>{ if(e.key==='Enter') $('jGo').click(); };
 if(PREVIEW) setTimeout(startPreview,0);
+if(VIEWER) setTimeout(startViewer,0);
 try{ const j=JSON.parse(localStorage.getItem('mathFarmJoin')); if(j){ $('jCode').value=j.code; $('jNum').value=j.num; } }catch(e){}
 
 
 /* ================== 친구 농장 놀러 가기 · 우리 반 광장 나무 ================== */
 
-const canAct=()=>isOpen();
+const canAct=()=>!VIEWER&&isOpen();
 const classNums=()=>[...parseNums(META.nums)].sort((a,b)=>a-b);
 function socialStart(){
   db.ref(`farmClasses/${CODE}/farms`).on('value', s=>{ const v=s.val()||{}; FR={}; Object.keys(v).forEach(k=>{ if(v[k]) FR[k]=v[k]; }); socialDraw(); });
@@ -1347,12 +1369,12 @@ function visit(n){
   const F=JSON.parse(JSON.stringify(FR[n]));
   S=Object.assign(normalizeF(F), {open:MY.open, offset:MY.offset}); VISIT=+n;
   refreshFarm(); drawVisitBar(); drawSide();
-  toast(`👋 ${n}번 친구 농장에 놀러 왔어요!`);
+  toast(VIEWER?`👀 ${n}번 학생 농장이에요`:`👋 ${n}번 친구 농장에 놀러 왔어요!`);
 }
 function goHome(){
   if(!MY) return;
   S=MY; MY=null; VISIT=0; const b=$('visitBar'); if(b) b.remove();
-  refreshFarm(); drawSide(); toast('🏡 내 농장으로 돌아왔어요');
+  refreshFarm(); drawSide(); toast(VIEWER?'📋 학생 목록에서 구경할 학생을 골라요':'🏡 내 농장으로 돌아왔어요');
 }
 function normalizeF(F){
   if(typeof normalize==='function') return normalize(F);
@@ -1387,13 +1409,18 @@ function stickerBox(){
     <div class="stklist">${L.map(([k,v])=>{ const [,e,t]=stkOf(v.s); return `<div><b>${k}번 친구</b>가 ${e} '${t}' 스티커를 보냈어요</div>`; }).join('')}</div>`;
 }
 
+function viewGo(n){ if(MY){ S=MY; MY=null; VISIT=0; } visit(n); }
+function visitStep(d){ const L=classNums().filter(n=>FR[n]); if(!L.length) return; let i=L.indexOf(VISIT); i=(i+d+L.length)%L.length; const n=L[i]; if(MY){ S=MY; MY=null; VISIT=0; } visit(n); }
 function drawVisitBar(){
   let b=$('visitBar'); if(!b){ b=document.createElement('div'); b.className='visit'; b.id='visitBar'; $('scene').appendChild(b); }
   const done=(LIKES[VISIT]||{})[NUM];
-  b.innerHTML=`👀 ${VISIT}번 친구 농장 · ⭐ Lv.${level()} · ❤️ ${likeN(VISIT)}
+  const F=FR[VISIT]||{}, st=Object.keys(STKALL[VISIT]||{}).length;
+  b.innerHTML= VIEWER ? `👀 ${VISIT}번 학생 농장 · ⭐ Lv.${level()} · 🌾 수확 ${S.harvests||0} · ⭕ ${S.right||0} ❌ ${S.wrong||0} · ❤️ ${likeN(VISIT)} · 🎁 ${st}
+    <button class="lk" onclick="visitStep(-1)">◀</button><button class="lk" onclick="visitStep(1)">▶</button><button class="hm" onclick="goHome()">📋 학생 목록</button>` :
+    `👀 ${VISIT}번 친구 농장 · ⭐ Lv.${level()} · ❤️ ${likeN(VISIT)}
     <button class="lk" ${done?'disabled':''} onclick="likeFriend(${VISIT})">${done?'❤️ 좋아요 했어요':'🤍 좋아요'}</button>
     <button class="sk" onclick="openStickers()">🎁 스티커</button>
-    <button class="hm" onclick="goHome()">🏡 내 농장으로</button>`;
+    <button class="hm" onclick="goHome()">${VIEWER?'📋 학생 목록':'🏡 내 농장으로'}</button>`;
 }
 function likeFriend(n){
   if(!canAct()){ toast('🔒 좋아요는 농장 문이 열렸을 때 누를 수 있어요'); return; }
@@ -1426,21 +1453,22 @@ function drawFriends(){
   const nums=classNums().filter(n=>n!==NUM);
   const card=n=>{ const F=FR[n]; if(!F) return `<div class="fcard none"><span style="font-size:34px">🏚️</span><span class="tx"><b>${n}번</b><br>아직 농장이 없어요</span></div>`;
     const lv=1+(F.stage||0), ch=F.char&&HEROES.some(h=>h[0]===F.char)?F.char:'';
-    return `<div class="fcard">${ch?`<img src="chars/${ch}.png" alt="">`:'<span style="font-size:34px">🧑‍🌾</span>'}<span class="tx"><b>${n}번</b><br>⭐${lv} · ❤️${likeN(n)}</span><button class="${VISIT===n?'':'act'}" onclick="visit(${n})">${VISIT===n?'구경 중':'놀러 가기'}</button></div>`; };
+    return `<div class="fcard">${ch?`<img src="chars/${ch}.png" alt="">`:'<span style="font-size:34px">🧑‍🌾</span>'}<span class="tx"><b>${n}번</b><br>⭐${lv} · ❤️${likeN(n)}</span><button class="${VISIT===n?'':'act'}" onclick="${VIEWER?'viewGo':'visit'}(${n})">${VISIT===n?'구경 중':VIEWER?'구경':'놀러 가기'}</button></div>`; };
   $('body').innerHTML=`
     <div class="h">🌳 우리 반 광장 나무 <small style="color:var(--muted);font-family:inherit">${TREE.round}번째 나무</small></div>
     <div class="tree"><div class="tb">${tb}</div>
       <b>${done?'다 자랐어요! 열매가 주렁주렁 🎉':'다 같이 물을 모아 나무를 키워요'}</b>
       <div class="bar"><span style="width:${Math.round(pct*100)}%"></span></div>
-      <div style="color:var(--muted)">💧 ${sum} / ${goal}통 · 내가 준 물 ${mine}통${done?' · 물을 준 친구는 황금 씨앗을 받아요':''}</div>
-      <div class="row">${act}</div></div>
-    <div class="h" style="margin-top:14px">🎁 내가 받은 칭찬 스티커</div>${stickerBox()}
-    <div class="h" style="margin-top:14px">👫 친구 농장 놀러 가기 <small style="color:var(--muted);font-family:inherit">내 농장 ❤️ ${likeN(NUM)}</small></div>
-    ${VISIT?`<button class="act" style="width:100%;margin-bottom:8px" onclick="goHome()">🏡 내 농장으로 돌아가기</button>`:''}
+      <div style="color:var(--muted)">💧 ${sum} / ${goal}통${VIEWER?'':` · 내가 준 물 ${mine}통`}${done?' · 물을 준 친구는 황금 씨앗을 받아요':''}</div>
+      <div class="row">${VIEWER?'':act}</div></div>
+    ${VIEWER?`<div class="h" style="margin-top:14px">💧 나무에 물을 준 학생</div><div class="hint">${Object.entries(TREE.drops||{}).filter(([k,v])=>+v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k}번 ${v}통`).join(' · ')||'아직 없어요'}</div>`
+      :`<div class="h" style="margin-top:14px">🎁 내가 받은 칭찬 스티커</div>${stickerBox()}`}
+    <div class="h" style="margin-top:14px">${VIEWER?'👀 학생 농장 구경하기':`👫 친구 농장 놀러 가기 <small style="color:var(--muted);font-family:inherit">내 농장 ❤️ ${likeN(NUM)}</small>`}</div>
+    ${VISIT&&!VIEWER?`<button class="act" style="width:100%;margin-bottom:8px" onclick="goHome()">🏡 내 농장으로 돌아가기</button>`:''}
     <div class="flist">${nums.map(card).join('')}</div>`;
 }
 
-Object.assign(window,{pvGo,pvTour,openStickers,giveSticker,feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
+Object.assign(window,{visitStep,viewGo,pvGo,pvTour,openStickers,giveSticker,feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
 window.__t={screenOf, get S(){return S}, after, drawTop};
 const modelsP=loadModels(); modelsP.then(loadVillage);
 function startWorld(){ modelsP.then(()=>{ const l=$('loading'); if(l) l.remove(); initWorld(); }).catch(e=>{ $('loading').textContent='농장을 불러오지 못했어요 😢 새로고침해 주세요'; console.error(e); }); }
