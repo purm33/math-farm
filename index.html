@@ -232,7 +232,7 @@ function normalize(raw){
   raw.barn=raw.barn?Object.values(raw.barn):[]; raw.animals=raw.animals?Object.values(raw.animals):['chicken'];
   { const FD=raw.fed||{}; raw.fed=raw.animals.map((_,k)=>FD[k]||0); } if(raw.feed==null) raw.feed=2;
   raw.seeds=Object.assign({carrot:0,tomato:0,pump:0,gold:0},raw.seeds||{});
-  ['coins','water','fert','combo','xp','harvests','right','wrong','stage','unitRight'].forEach(k=>raw[k]=raw[k]||0); raw.plotsN=raw.plotsN||6;
+  ['coins','water','fert','combo','xp','harvests','right','wrong','stage','unitRight'].forEach(k=>raw[k]=raw[k]||0); raw.plotsN=raw.plotsN||6; raw.master=raw.master||{};
   return raw;
 }
 function save(){
@@ -503,14 +503,14 @@ function initWorld(){
   R.domElement.addEventListener('contextmenu', e=>e.preventDefault());
   R.domElement.addEventListener('wheel', e=>{ e.preventDefault(); zoomBy(e.deltaY>0?1.08:.93); }, {passive:false});
   buildNavPad();
-  worldReady = true; drawWorld(); syncAnimals(); loop(); setTimeout(()=>toast(SEASONS[seasonNow()].msg),1200); if(S&&S.char&&!HEROES.some(h=>h[0]===S.char)) S.char=''; if(S&&S.char) heroSpawn(); else if(S) openPicker(true);
+  worldReady = true; drawWorld(); syncAnimals(); loop(); buildVillage(); setTimeout(()=>toast(SEASONS[seasonNow()].msg),1200); if(S&&S.char&&!HEROES.some(h=>h[0]===S.char)) S.char=''; if(S&&S.char) heroSpawn(); else if(S) openPicker(true);
 }
 /* ---------- 화면 이동 (버튼·끌기·휠·두 손가락) ---------- */
 const CAM0={tx:-1.4, tz:-1.1, zoom:1.08, yaw:0, tilt:Math.atan2(13.5,16.3)};
 let ROTMODE=false;
 const CAMV=Object.assign({},CAM0);
 function applyCam(){
-  CAMV.tx=Math.max(-16,Math.min(16,CAMV.tx)); CAMV.tz=Math.max(-14,Math.min(10,CAMV.tz)); CAMV.zoom=Math.max(.5,Math.min(1.6,CAMV.zoom)); CAMV.tilt=Math.max(.22,Math.min(1.35,CAMV.tilt));
+  CAMV.tx=Math.max(-16,Math.min(16,CAMV.tx)); CAMV.tz=Math.max(-14,Math.min(16,CAMV.tz)); CAMV.zoom=Math.max(.5,Math.min(1.6,CAMV.zoom)); CAMV.tilt=Math.max(.22,Math.min(1.35,CAMV.tilt));
   const rr=Math.hypot(16.3,13.5)*CAMV.zoom, d=rr*Math.cos(CAMV.tilt), h=rr*Math.sin(CAMV.tilt);
   cam.position.set(CAMV.tx+Math.sin(CAMV.yaw)*d, h, CAMV.tz+Math.cos(CAMV.yaw)*d); cam.lookAt(CAMV.tx,0,CAMV.tz);
 }
@@ -522,20 +522,21 @@ function zoomBy(f){ CAMV.zoom*=f; applyCam(); closePop(); }
 function turnBy(a){ CAMV.yaw+=a; applyCam(); closePop(); }
 function tiltBy(a){ CAMV.tilt+=a; applyCam(); closePop(); }
 function setRotMode(on){ ROTMODE=on; const b=document.querySelector('.navpad .rot'); if(b) b.classList.toggle('on',on); toast(on?'🔄 돌려보기: 화면을 끌면 보는 각도가 바뀌어요':'✋ 옮겨보기: 화면을 끌면 농장이 움직여요'); }
-function resetCam(){ Object.assign(CAMV,CAM0); applyCam(); closePop(); }
+function resetCam(){ CAMGOAL=Object.assign({},CAM0); closePop(); }
 function buildNavPad(){
   const pad=document.createElement('div'); pad.className='navpad';
   pad.innerHTML=`<div class="dpad"><button data-a="up" title="위로">▲</button><button data-a="left" title="왼쪽으로">◀</button><button data-a="home" class="home" title="처음 화면">🏠</button><button data-a="right" title="오른쪽으로">▶</button><button data-a="down" title="아래로">▼</button></div>
     <div class="zcol"><button data-a="in" title="가까이">＋</button><button data-a="out" title="멀리">－</button></div>
     <div class="zcol"><button data-a="rl" title="왼쪽으로 돌리기">⟲</button><button data-a="rr" title="오른쪽으로 돌리기">⟳</button></div>
     <div class="zcol"><button data-a="tu" title="위에서 내려다보기">⤒</button><button data-a="td" title="옆에서 보기">⤓</button></div>
+    <div class="zcol"><button data-a="vil" title="다리 건너 우리 마을 보기" style="width:auto;padding:0 10px;font-size:16px">🏘️ 마을</button></div>
     <div class="zcol"><button data-a="rot" class="rot" title="돌려보기 모드 켜기/끄기" style="width:auto;padding:0 10px;font-size:16px">🔄 돌려보기</button></div>`;
   $('scene').appendChild(pad);
-  const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,rot:()=>setRotMode(!ROTMODE)};
+  const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,vil:viewVillage,rot:()=>setRotMode(!ROTMODE)};
   let timer=null;
   const stop=()=>{ clearInterval(timer); timer=null; };
   pad.querySelectorAll('button').forEach(b=>{
-    b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const f=act[b.dataset.a]; f(); if(b.dataset.a!=='home'&&b.dataset.a!=='rot'){ stop(); timer=setInterval(f,30); } });
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const f=act[b.dataset.a]; f(); if(b.dataset.a!=='home'&&b.dataset.a!=='rot'&&b.dataset.a!=='vil'){ stop(); timer=setInterval(f,30); } });
     ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
   });
 }
@@ -600,15 +601,14 @@ function drawWorld(){
     po.soil.material = po.soil.material.clone(); po.soil.material.emissive = new THREE.Color(selPlot===i?0x6a5200:0x000000);
   });
   // 레벨에 따라 건물이 바뀜
-  const lv=level();
-  if(lv!==builtLv){
+  const lv=level(), ft=(S.harvests||0)>=16?2:(S.harvests||0)>=6?1:0, bkey=lv*10+ft;
+  if(bkey!==builtLv){ const oldFt=builtLv%10;
     ['barn','silo','mill'].forEach(k=>{ if(buildings[k]){ scene.remove(buildings[k]); buildings[k]=null; } });
-    buildings.barn = place(lv>=3?'Barn':'SmallBarn', lv>=3?5.6:4.6); buildings.barn.position.set(-6.6,0,-7.4); buildings.barn.rotation.y=.3; scene.add(buildings.barn);
-    if(lv>=5){ buildings.silo=place('Silo',5.5); buildings.silo.position.set(-11.4,0,-6.6); scene.add(buildings.silo); }
-    if(lv>=8){ buildings.mill=place('Windmill',7.5); buildings.mill.position.set(11.5,0,-7.5); buildings.mill.rotation.y=-.4; scene.add(buildings.mill); }
-    if(builtLv && lv>builtLv) toast(`🎉 농장 레벨 ${lv}! ${lv===3?'집이 2층으로 커졌어요':lv===5?'농산물 가게가 생겼어요':lv===8?'풍차가 세워졌어요':'새 단원이 열렸어요'}!`);
-    builtLv=lv;
-    scene.remove(buildings.label); buildings.label=sprite(`Lv.${lv} 농장`,'rgba(47,42,34,.8)','#fff',220); buildings.label.position.set(-6.6,lv>=3?5.4:4.6,-5.4); scene.add(buildings.label);
+    buildings.barn = place(ft>=1?'Barn':'SmallBarn', ft>=1?5.6:4.6); buildings.barn.position.set(-6.6,0,-7.4); buildings.barn.rotation.y=.3; scene.add(buildings.barn);
+    if(ft>=2){ buildings.silo=place('Silo',5.5); buildings.silo.position.set(-11.4,0,-6.6); scene.add(buildings.silo); }
+    if(builtLv && ft>oldFt) toast(ft===1?'🏡 수확을 많이 해서 집이 2층으로 커졌어요!':'🏪 농산물 가게가 생겼어요!');
+    builtLv=bkey;
+    scene.remove(buildings.label); buildings.label=sprite(`Lv.${lv} 농장`,'rgba(47,42,34,.8)','#fff',220); buildings.label.position.set(-6.6,ft>=1?5.4:4.6,-5.4); scene.add(buildings.label);
   }
   // 하루 시간에 따라 하늘 색
   const h=new Date(now()).getHours();
@@ -690,24 +690,24 @@ function heroGo(i, act){   // 밭 앞으로 걸어가서 동작하기
 }
 function heroCheer(){ if(!hero||JOB||JOBS.length) return; hero.target=null; hero.then=null; hero.busy=1; heroPlay('emote-yes'); }
 function heroUpdate(dt){
-  fxUpdate(dt); animalMarkUpdate(clock.elapsedTime);
+  fxUpdate(dt); camTween(dt); popUpdate(dt); animalMarkUpdate(clock.elapsedTime);
   if(!hero) return; hero.mx.update(dt);
   if(JOB && JOB.t!=null){                          // 밭 앞에서 일하는 중
     JOB.t+=dt;
-    if(!JOB.done && JOB.t>=.55){ JOB.done=1; try{ JOB.fn(); }catch(e){ console.error(e); } }
-    if(JOB.t>=1.4){ JOB=null; hero.busy=0; heroPlay('idle'); }
+    if(!JOB.done && JOB.t>=(JOB.at??.55)){ JOB.done=1; try{ JOB.fn(); }catch(e){ console.error(e); } }
+    if(JOB.t>=(JOB.dur??1.4)){ JOB=null; hero.busy=0; hero.speed=0; if(!JOBS.length) heroPlay('idle'); }
     return;
   }
   if(!JOB && JOBS.length){                         // 다음 일 하러 출발
     JOB=JOBS.shift();
-    if(JOB.pos){ JOB.pos=typeof JOB.i==='string'&&animals[+JOB.i.slice(1)]?penSpot(+JOB.i.slice(1)):JOB.pos; hero.target={x:JOB.pos.x, z:JOB.pos.z}; }
+    if(JOB.pos){ JOB.pos=typeof JOB.i==='string'&&animals[+JOB.i.slice(1)]?penSpot(+JOB.i.slice(1)):JOB.pos; hero.target={x:JOB.pos.x, z:JOB.pos.z}; if(JOB.walk) hero.speed=JOB.walk; }
     else { const {x,z}=plotPos(JOB.i); hero.target={x:x-PLOT_W/2-.35, z:z+.35}; } hero.busy=1; heroPlay('walk');
   }
   if(hero.target){
     const p=hero.o.position, dx=hero.target.x-p.x, dz=hero.target.z-p.z, d=Math.hypot(dx,dz);
     if(d<.06){ hero.target=null; hero.o.rotation.y=JOB&&JOB.face!=null?JOB.face:Math.PI/2;   // 옆에서 밭을 보고 일하기 (얼굴도 보이게)
       if(JOB){ JOB.t=0; if(hero.acts[JOB.anim]){ hero.cur=null; heroPlay(JOB.anim); } } else { hero.busy=0; heroPlay('idle'); } }
-    else { const sp=Math.min(d, 3.4*dt); p.x+=dx/d*sp; p.z+=dz/d*sp;
+    else { const sp=Math.min(d, (hero.speed||3.4)*dt); p.x+=dx/d*sp; p.z+=dz/d*sp; p.y=(Math.abs(p.x+7)<1.25 && Math.abs(p.z-STREAM_Z)<1.5)?.3:0;
       const ry=Math.atan2(dx,dz); hero.o.rotation.y += (((ry-hero.o.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI)*.25; }
   }
 }
@@ -824,6 +824,7 @@ const JOBS=[]; let JOB=null;
 const pendingAt=i=>(JOB&&JOB.i===i)||JOBS.some(j=>j.i===i);
 function heroJob(i, anim, fn, msg){
   if(!guard()) return;
+  if(cutting){ toast('🌉 마을에 건물을 짓는 중이에요. 잠깐만요!'); return; }
   closePop();
   if(pendingAt(i)){ toast('🧑‍🌾 그 밭에서 할 일이 이미 있어요'); return; }
   if(!hero){ fn(); return; }                       // 캐릭터가 아직 없으면 바로
@@ -896,6 +897,78 @@ function animalMarks(){
     if(want){ a.mark=sprite(want,'#ffffff','#000',64); a.mark.scale.multiplyScalar(1.6); scene.add(a.mark); } });
 }
 function animalMarkUpdate(t){ animals.forEach(a=>{ if(a.mark) a.mark.position.set(a.o.position.x, ANIMALS[a.type].size+.75+Math.sin(t*3)*.08, a.o.position.z); }); }
+
+
+/* ================== 다리 건너 우리 마을 (단원마다 건물 하나) ================== */
+const VILLAGE=[ // 단원 순서대로
+  {b:'오두막', x:-10.6, z:9.4, r:.5, s:3.2}, {b:'우물', x:-3.6, z:9.2, r:-.4, s:2.2},
+  {b:'목공소', x:-12, z:13, r:.9, s:3.6}, {b:'대장간', x:-2.6, z:12.8, r:-.7, s:3.4},
+  {b:'시장', x:-11.4, z:16.6, r:.6, s:3.8}, {b:'물레방아', x:1.6, z:8.4, r:-.3, s:3.4},
+  {b:'풍차', x:5.6, z:11.6, r:-.6, s:4.6}, {b:'여관', x:-2.6, z:16.6, r:-.5, s:3.8},
+  {b:'교회', x:1.8, z:15.2, r:-.8, s:3.8}, {b:'망루', x:-15.6, z:10.6, r:.8, s:4.2},
+  {b:'광산', x:8.6, z:16.2, r:-.9, s:3.8}, {b:'성', x:-7, z:20.5, r:0, s:6.2} ];
+const VLIB={}; let villageReady=false; const vObjs=[]; let builtStage=-1;
+const shortUnit=U=>U.t.replace('학기 ','-').replace('단원','');
+async function loadVillage(){
+  try{ const res=await fetch('village.json'); const data=await res.json(); const loader=new GLTFLoader();
+    await Promise.all(Object.entries(data).map(([n,b])=>new Promise((ok,bad)=>loader.parse(b64ToBuf(b),'',g=>{ VLIB[n]=g; ok(); },bad))));
+    villageReady=true; if(worldReady) buildVillage(); }catch(e){ console.error(e); }
+}
+function vPlace(name, size){ LIB['__v']=VLIB[name]; const o=place('__v', size); delete LIB['__v']; return o; }
+function makeVillageObj(k){
+  const V=VILLAGE[k], o=vPlace('V'+k, V.s); o.position.set(V.x,0,V.z); o.rotation.y=V.r;
+  const sign=sprite(`${shortUnit(UNITS[k])} ${V.b}`,'rgba(255,250,240,.95)','#2f2a22',200); sign.scale.multiplyScalar(.8); sign.position.set(V.x,V.s*.95+.6,V.z);
+  return {o, sign};
+}
+function buildVillage(upto){
+  if(!villageReady||!worldReady||!S) return;
+  const st= upto!=null? upto : (S.stage||0);
+  vObjs.forEach(v=>{ if(v){ scene.remove(v.o); scene.remove(v.sign); } }); vObjs.length=0;
+  for(let k=0;k<=st;k++){ const v=makeVillageObj(k); scene.add(v.o); scene.add(v.sign); vObjs[k]=v; }
+  builtStage=st;
+}
+// 카메라 부드럽게 옮기기
+let CAMGOAL=null;
+function camTween(dt){ if(!CAMGOAL) return; const a=Math.min(1,dt*2.2); let done=true;
+  ['tx','tz','zoom'].forEach(k=>{ const d=CAMGOAL[k]-CAMV[k]; CAMV[k]+=d*a; if(Math.abs(d)>.02) done=false; }); applyCam(); if(done) CAMGOAL=null; }
+function viewVillage(){ closePop(); CAMGOAL={tx:-5, tz:13.5, zoom:1.15}; }
+// 레벨업: 다리를 건너가 새 건물 세우기
+let cutting=false;
+function setStage(k){
+  k=Math.max(0,Math.min(UNITS.length-1,k|0));
+  const T=MY||S; if(!T) return; const prev=T.stage||0; if(k===prev) return;
+  T.stage=k; T.unitRight=0; if(!VISIT) save();
+  if(VISIT){ toast(`📘 선생님이 ${UNITS[k].t}을(를) 열었어요! 내 농장으로 가 보세요`); return; }
+  drawTop(); if(tab==='q'){ cur=null; drawSide(); }
+  if(k>prev && worldReady && hero && villageReady && builtStage===prev) levelUpScene(prev,k);
+  else { buildVillage(); applySeason(); drawWorld(); if(k>prev) toast(`🎉 레벨 ${k+1}! ${UNITS[k].t} '${UNITS[k].n}'`); }
+}
+function levelUpScene(prev,k){
+  if(k-1>prev) buildVillage(k-1);                    // 여러 단원을 한꺼번에 열면 앞 건물은 바로
+  cutting=true; JOBS.length=0; closePop();
+  const V=VILLAGE[k], U=UNITS[k], BZ=STREAM_Z;
+  CAMGOAL={tx:(V.x-7)/2, tz:Math.max(7.5,V.z-1.5), zoom:1.02};
+  toast(`📘 선생님이 ${U.t} '${U.n}'을(를) 열었어요! 다리 건너 마을로 가요`);
+  let scaf=null;
+  const step=(pos,extra)=>JOBS.push(Object.assign({i:'cut'+JOBS.length, pos, anim:null, at:0, dur:.01, fn:()=>{}, walk:3}, extra||{}));
+  step({x:-7, z:BZ-1.9});
+  step({x:-7, z:BZ+1.9});
+  const bx=V.x+(V.x<-7?1:-1)*(V.s*.45+.4), bz=V.z-V.s*.35;
+  step({x:bx, z:bz}, {fn:()=>{ scaf=vPlace('Scaffold', V.s*.9); scaf.position.set(V.x,0,V.z); scaf.rotation.y=V.r; scene.add(scaf); fxAtPos({x:V.x,z:V.z},'🔨'); }});
+  for(let n=0;n<3;n++) step({x:bx, z:bz}, {anim:'interact-right', face:Math.atan2(V.x-bx, V.z-bz), at:.5, dur:1.1, fn:()=>fxAtPos({x:V.x+rand(-10,10)/10, z:V.z},['🔨','✨','🪵'][n])});
+  step({x:bx, z:bz}, {anim:'emote-yes', face:0, at:.2, dur:2.2, fn:()=>{
+    if(scaf) scene.remove(scaf);
+    const v=makeVillageObj(k); vObjs[k]=v; scene.add(v.o); scene.add(v.sign); builtStage=k;
+    v.o.scale.setScalar(.01); popIn.push({o:v.o, t:0});
+    ['🎉','⭐','🎊','✨','🎉'].forEach((e,j)=>setTimeout(()=>fxAtPos({x:V.x+rand(-15,15)/10, z:V.z+rand(-10,10)/10},e), j*150));
+    applySeason(); drawWorld(); drawTop();
+    toast(`🎉 레벨 ${k+1}! '${U.n}' 마을에 ${V.b}이(가) 생겼어요 ${SEASONS[U.sea].icon}`); }});
+  step({x:-7, z:BZ+1.9}, {walk:3.2});
+  step({x:-7, z:BZ-1.9}, {fn:()=>{ cutting=false; CAMGOAL=Object.assign({},CAM0); }});
+}
+const popIn=[];
+function popUpdate(dt){ for(let k=popIn.length-1;k>=0;k--){ const p=popIn[k]; p.t+=dt; const x=Math.min(1,p.t/.6), e=1+Math.sin(x*Math.PI)*.18*(1-x);
+  p.o.scale.setScalar(Math.max(.01,x*e)); if(x>=1){ p.o.scale.setScalar(1); popIn.splice(k,1); } } }
 
 function buyPlot(){ if(!guard()) return; if(S.coins<PLOTCOST) return; S.coins-=PLOTCOST; S.plotsN++; closePop(); after('🪓 밭이 하나 늘었어요!'); bump('rCoin'); }
 function after(msg){ save(); drawTop(); drawWorld(); syncAnimals(); animalMarks(); petSync(); if(msg) toast(msg); }
@@ -1009,11 +1082,11 @@ function unitQ(idx, hard){
 }
 function drawQ(){
   if(cur&&cur.type==='q') return;
-  const st=S.stage||0, U=UNITS[st], done=st>=UNITS.length-1&&S.unitRight>=UNIT_GOAL;
+  const st=S.stage||0, U=UNITS[st];
   $('body').innerHTML=`<div class="unitbox"><div class="ut">📘 ${U.t} · ${U.n}</div>
-      <div class="ub"><span style="width:${Math.min(100,S.unitRight/UNIT_GOAL*100)}%"></span></div>
-      <div class="hint">${done?'🏆 5학년 수학을 모두 마쳤어요! 계속 풀며 복습해요':`이 단원 문제 ${S.unitRight}/${UNIT_GOAL} 맞힘 → 다 채우면 <b>레벨업!</b> 다음 단원이 열려요`}</div>
-      <div class="umap">${UNITS.map((u,k)=>`<span class="${k<st?'done':k===st?'now':''}" title="${u.t} ${u.n}">${k<st?'✓':k+1>6?k-5:k+1}</span>`).join('')}</div></div>
+      <div class="ub"><span style="width:${Math.min(100,(S.unitRight||0)/UNIT_GOAL*100)}%"></span></div>
+      <div class="hint">${(S.master||{})[st]?`🏅 이 단원 마스터! (${S.unitRight}문제 맞힘) 계속 풀며 물과 씨앗을 모아요`:`이 단원 문제 ${S.unitRight}/${UNIT_GOAL} 맞히면 🏅 <b>단원 마스터</b> + 황금 씨앗!`}<br>다음 단원은 선생님이 열어 주면 다리 건너 마을에 새 건물이 생겨요 🌉</div>
+      <div class="umap">${UNITS.map((u,k)=>`<span class="${k<st?'done':k===st?'now':''}" title="${u.t} ${u.n}">${(S.master||{})[k]?'🏅':k+1>6?k-5:k+1}</span>`).join('')}</div></div>
     <div class="pickq">
     <button class="qbtn easy" data-h="0"><b>💧 쉬운 문제</b><small>${U.e} · 맞히면 물 1통</small></button>
     <button class="qbtn hard" data-h="1"><b>🌱 어려운 문제</b><small>${U.h} · 맞히면 씨앗 1개 + 물 1통</small></button></div>
@@ -1040,15 +1113,15 @@ function askQ(hard){
       let got='💧 물 1통';
       if(hard){ const c=['carrot','carrot','tomato','tomato','pump'][rand(0,4)]; S.seeds[c]++; got+=` + ${CROPS[c].icon} ${CROPS[c].name} 씨앗`; bump('rSeed'); }
       if(S.combo>=3){ S.combo=0; if(Math.random()<.5){ S.fert++; got+=' + ✨ 비료!'; bump('rFert'); } else { S.seeds.gold++; got+=' + 🌟 황금 씨앗!'; bump('rSeed'); } }
-      if(!review){ S.unitRight=(S.unitRight||0)+1; if(S.unitRight>=UNIT_GOAL && (S.stage||0)<UNITS.length-1){ S.stage=(S.stage||0)+1; S.unitRight=0; up=true; } }
+      if(!review){ S.unitRight=(S.unitRight||0)+1; S.master=S.master||{}; if(S.unitRight>=UNIT_GOAL && !S.master[st]){ S.master[st]=1; S.seeds.gold++; bump('rSeed'); got+=' + 🏅 단원 마스터! 🌟 황금 씨앗'; } }
       msg=`<span class="fb ok">⭕ 정답! ${got}</span>`;
     }else{ S.combo=0; S.wrong=(S.wrong||0)+1; msg=`<span class="fb no">❌ 아쉬워요. 정답은 ${q.show}</span>`; }
     $('fb').outerHTML=`<div class="fb">${msg}</div>`;
-    after(); if(up) levelUp();
+    after();
     setTimeout(()=>{ cur=null; if(tab==='q') drawQ(); }, up?2600:1600);
   };
 }
-function levelUp(){
+function levelUpOld(){
   const U=UNITS[S.stage], SS=SEASONS[U.sea];
   applySeason();
   setTimeout(()=>toast(`🎉 레벨 ${level()}! ${U.t} '${U.n}' 이(가) 열렸어요 ${SS.icon}`), 300);
@@ -1110,6 +1183,7 @@ function onMeta(m){
   META=m||{}; const o=isOpen();
   if(wasOpen!==null && o!==wasOpen){ cur=null; closePop(); toast(o?'🔓 선생님이 농장 문을 열었어요!':'🔒 농장 문이 닫혔어요. 이제 구경만 할 수 있어요.'); }
   wasOpen=o; if(o && S && !S.saved){ S.saved=1; save(); }
+  if(S && META.unit!=null && (MY||S).stage!==META.unit) setStage(META.unit);
   drawTop(); drawSide(); drawWorld();
 }
 setInterval(()=>{ if(!S) return; const o=isOpen(); if(o!==wasOpen) onMeta(META); else drawTop(); }, 5000);
@@ -1163,7 +1237,7 @@ function resetFarmObjs(){
   if(pet){ scene.remove(pet.o); pet=null; }
   plotObjs.forEach(po=>po.key='~'); builtLv=0; closePop();
 }
-function refreshFarm(){ resetFarmObjs(); applySeason(); if(!S.char && hero){ scene.remove(hero.o); hero=null; } drawWorld(); syncAnimals(); heroSpawn(); petSync(); drawTop(); resetCam(); }
+function refreshFarm(){ resetFarmObjs(); cutting=false; buildVillage(); applySeason(); if(!S.char && hero){ scene.remove(hero.o); hero=null; } drawWorld(); syncAnimals(); heroSpawn(); petSync(); drawTop(); resetCam(); }
 function visit(n){
   if(!worldReady || !FR[n]) return;
   if(!MY) MY=S;
@@ -1234,7 +1308,7 @@ function drawFriends(){
 
 Object.assign(window,{feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
 window.__t={screenOf, get S(){return S}, after, drawTop};
-const modelsP=loadModels();
+const modelsP=loadModels(); modelsP.then(loadVillage);
 function startWorld(){ modelsP.then(()=>{ const l=$('loading'); if(l) l.remove(); initWorld(); }).catch(e=>{ $('loading').textContent='농장을 불러오지 못했어요 😢 새로고침해 주세요'; console.error(e); }); }
 setInterval(drawWorld, 60*1000);
 
