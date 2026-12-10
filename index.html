@@ -161,6 +161,8 @@ const firebaseConfig = {
   .umap{display:flex;gap:3px;margin-top:6px;flex-wrap:wrap}
   .umap span{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:13px;background:#e2d6bd;color:#8a7d66}
   .umap span.done{background:#bfe3a8;color:#2f6b2f} .umap span.now{background:#ffd23f;color:#2f2a22;font-weight:700}
+  .fig{margin:6px auto 0;text-align:center}
+  .fig svg{max-width:330px}
   .qtext{font-family:'Jua';font-size:25px;line-height:1.45;margin:14px 4px;word-break:keep-all}
   .qtext .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:.8em;line-height:1.05;margin:0 3px}
   .qtext .fr span:first-child{border-bottom:2px solid currentColor;padding:0 3px}
@@ -168,6 +170,13 @@ const firebaseConfig = {
   input.tans{font-family:'Jua';font-size:26px;width:180px;text-align:center;padding:8px;border:3px solid #d9cbb0;border-radius:12px}
   .hint{color:var(--muted);font-size:14px}
   .rv{display:inline-block;background:#8f7cc6;color:#fff;border-radius:999px;padding:2px 10px;font-size:14px;margin-left:4px}
+  .stkgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+  .stkgrid button{font-size:15px;padding:8px 4px;background:#fff6e6;color:var(--ink);border:2px solid #f0d9a8;border-radius:12px;line-height:1.25}
+  .stkgrid button .e{display:block;font-size:26px}
+  .stklist{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto}
+  .stklist div{background:#fff6e6;border-radius:12px;padding:6px 10px;font-size:15px}
+  .stklist b{font-family:'Jua';font-weight:400}
+  .visit .sk{background:#ffb02e;color:#2f2a22}
 </style>
 </head>
 <body>
@@ -211,7 +220,7 @@ const MAXPLOTS = 12, PLOTCOST = 15, CHICKCOST = 20;
 const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
 const $=id=>document.getElementById(id);
 
-let MY=null, VISIT=0, FR={}, LIKES={}, TREE={round:1, goal:30, drops:{}};
+let STK={}, MY=null, VISIT=0, FR={}, LIKES={}, TREE={round:1, goal:30, drops:{}};
 function fresh(){
   const t=now();
   return {coins:10, water:2, fert:0, feed:2, fed:[0], seeds:{carrot:2,tomato:1,pump:0,gold:0}, combo:0, xp:0, harvests:0, right:0, wrong:0,
@@ -1021,6 +1030,33 @@ function exprQ(forms){
   return intQ('12+3×4 = ?', 24);
 }
 const r2=(a,b)=>rand(a,b);
+
+/* ---------- 도형 그림 (그림은 실제 크기와 달라요) ---------- */
+const figQ=(q,svg)=>Object.assign(q,{fig:svg});
+const SV=(body,w=360,h=230)=>`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="max-width:100%;height:auto" font-family="Jua, sans-serif" font-size="19" fill="#2f2a22" stroke-linejoin="round">${body}</svg>`;
+const POLY=(pts,fill='#e6f4dd')=>`<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="${fill}" stroke="#2f2a22" stroke-width="3"/>`;
+const T=(x,y,t,a='middle',c='#2f2a22')=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" stroke="none">${t}</text>`;
+const DASH=(x1,y1,x2,y2,c='#d9483b')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2.5" stroke-dasharray="7 5"/>`;
+const RA=(x,y,dx=1,dy=-1)=>`<polyline points="${x+12*dx},${y} ${x+12*dx},${y+12*dy} ${x},${y+12*dy}" fill="none" stroke="#d9483b" stroke-width="2"/>`;
+const FIG={
+  rect:(w,l)=>{ const W=Math.min(260,90+w*12), H=Math.min(150,50+l*9), x=(360-W)/2, y=30; return SV(POLY([[x,y],[x+W,y],[x+W,y+H],[x,y+H]])+T(x+W/2,y+H+26,`${w} cm`)+T(x+W+8,y+H/2+6,`${l} cm`,'start')); },
+  square:(a)=>{ const W=140, x=110, y=30; return SV(POLY([[x,y],[x+W,y],[x+W,y+W],[x,y+W]],'#fde9c8')+T(x+W/2,y+W+26,`${a} cm`)+`<text x="${x+W/2}" y="${y+W/2+6}" text-anchor="middle" stroke="none" fill="#8a7d66" font-size="16">정사각형</text>`); },
+  para:(a,h)=>SV(POLY([[60,170],[280,170],[320,50],[100,50]])+DASH(280,50,280,170)+RA(280,170,-1,-1)+T(170,198,`밑변 ${a} cm`)+T(272,118,`높이 ${h} cm`,'end','#d9483b')),
+  tri:(a,h)=>SV(POLY([[50,170],[310,170],[200,40]],'#fde9c8')+DASH(200,40,200,170)+RA(200,170,1,-1)+T(180,198,`밑변 ${a} cm`)+T(208,118,`높이 ${h} cm`,'start','#d9483b')),
+  trap:(a,b,h)=>SV(POLY([[60,170],[300,170],[230,55],[120,55]],'#e3f0fb')+DASH(120,55,120,170)+RA(120,170,1,-1)+T(175,44,`윗변 ${a} cm`)+T(180,198,`아랫변 ${b} cm`)+T(130,118,`높이 ${h} cm`,'start','#d9483b')),
+  rhom:(a,b)=>SV(POLY([[180,15],[320,110],[180,205],[40,110]],'#f6e1ee')+DASH(40,110,320,110)+DASH(180,15,180,205)+T(250,102,`${a} cm`,'middle','#d9483b')+T(188,170,`${b} cm`,'start','#d9483b')),
+  ngon:(n)=>{ const pts=[]; for(let k=0;k<n;k++){ const t=-Math.PI/2+(n%2?0:Math.PI/n)+k*2*Math.PI/n; pts.push([180+95*Math.cos(t),118+95*Math.sin(t)].map(v=>Math.round(v))); } return SV(POLY(pts,'#fff1c9')); },
+  cong:(a,b)=>{ const t1=[[25,185],[145,185],[62,45]], t2=[[210,185],[330,185],[247,45]];
+    return SV(POLY(t1,'#e6f4dd')+POLY(t2,'#e3f0fb')+T(62,36,'ㄱ')+T(15,205,'ㄴ')+T(155,205,'ㄷ')+T(247,36,'ㄹ')+T(200,205,'ㅁ')+T(340,205,'ㅂ')
+      +T(66,88,`${a}°`,'middle','#d9483b')+T(50,176,`${b}°`,'middle','#d9483b')+T(312,176,'?','middle','#d9483b'),360,215); },
+  box:(a,b,c,dash,cube)=>{ const x=70,y=80,W=cube?120:170,H=cube?120:100,dx=60,dy=-45, L=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2f2a22" stroke-width="3"/>`;
+    let g=`<polygon points="${x},${y} ${x+W},${y} ${x+W},${y+H} ${x},${y+H}" fill="#fde9c8" stroke="#2f2a22" stroke-width="3"/>`
+      +`<polygon points="${x},${y} ${x+dx},${y+dy} ${x+W+dx},${y+dy} ${x+W},${y}" fill="#fff4dc" stroke="#2f2a22" stroke-width="3"/>`
+      +`<polygon points="${x+W},${y} ${x+W+dx},${y+dy} ${x+W+dx},${y+H+dy} ${x+W},${y+H}" fill="#f4d9ad" stroke="#2f2a22" stroke-width="3"/>`;
+    if(dash) g+=DASH(x+dx,y+dy,x+dx,y+H+dy,'#5b5246')+DASH(x+dx,y+H+dy,x,y+H,'#5b5246')+DASH(x+dx,y+H+dy,x+W+dx,y+H+dy,'#5b5246');
+    if(a!=='') g+=T(x+W/2,y+H+26,`${a} cm`)+T(x+W+dx/2+12,y+H+dy/2+18,`${b} cm`,'start')+T(x-8,y+H/2+6,`${c} cm`,'end');
+    return SV(g,360,230); }
+};
 const UNITS=[
  {t:'1학기 1단원', n:'자연수의 혼합 계산', sea:'spring', e:'덧셈·뺄셈·곱셈이 섞인 식', h:'괄호와 나눗셈까지 섞인 식',
   gen:h=> h? exprQ([()=>`${r2(20,60)}-(${r2(2,9)}+${r2(2,9)})×${r2(2,4)}`, ()=>`${r2(30,90)}÷${r2(2,9)}+${r2(2,9)}×${r2(2,9)}`, ()=>`(${r2(10,40)}-${r2(2,9)})×${r2(2,5)}÷${r2(2,6)}`, ()=>`${r2(40,99)}-${r2(10,60)}÷(${r2(2,6)}+${r2(1,5)})×${r2(2,4)}`])
@@ -1045,11 +1081,13 @@ const UNITS=[
     const w1=r2(2,5), w2=r2(1,w1-1), n1=w1*b+a, n2=w2*d+c;
     if(Math.random()<.5) return frQ(`${frHTML(n1,b)} + ${frHTML(n2,d)} = ?`, n1*d+n2*b, b*d);
     return frQ(`${frHTML(n1,b)} − ${frHTML(n2,d)} = ?`, n1*d-n2*b, b*d); }},
- {t:'1학기 6단원', n:'다각형의 둘레와 넓이', sea:'summer', e:'직사각형·정사각형', h:'평행사변형·삼각형·사다리꼴',
-  gen:h=>{ if(!h){ const w=r2(3,15), l=r2(2,12);
-      return pickOne([()=>intQ(`가로 ${w} cm, 세로 ${l} cm인 직사각형의 <b>둘레</b>는 몇 cm?`, 2*(w+l)), ()=>intQ(`가로 ${w} cm, 세로 ${l} cm인 직사각형의 <b>넓이</b>는 몇 cm²?`, w*l), ()=>intQ(`한 변이 ${w} cm인 정사각형의 <b>넓이</b>는 몇 cm²?`, w*w), ()=>intQ(`한 변이 ${l} cm인 정사각형의 <b>둘레</b>는 몇 cm?`, 4*l)])(); }
+ {t:'1학기 6단원', n:'다각형의 둘레와 넓이', sea:'summer', e:'직사각형·정사각형', h:'평행사변형·삼각형·사다리꼴·마름모',
+  gen:h=>{ if(!h){ const w=r2(3,15), l=r2(2,12), sq=r2(3,12);
+      return pickOne([()=>figQ(intQ(`이 직사각형의 <b>둘레</b>는 몇 cm?`, 2*(w+l)), FIG.rect(w,l)), ()=>figQ(intQ(`이 직사각형의 <b>넓이</b>는 몇 cm²?`, w*l), FIG.rect(w,l)),
+        ()=>figQ(intQ(`이 정사각형의 <b>넓이</b>는 몇 cm²?`, sq*sq), FIG.square(sq)), ()=>figQ(intQ(`이 정사각형의 <b>둘레</b>는 몇 cm?`, 4*sq), FIG.square(sq))])(); }
     const a=r2(3,14), hh=2*r2(2,8), b=r2(3,12);
-    return pickOne([()=>intQ(`밑변 ${a} cm, 높이 ${hh} cm인 <b>평행사변형</b>의 넓이는 몇 cm²?`, a*hh), ()=>intQ(`밑변 ${a} cm, 높이 ${hh} cm인 <b>삼각형</b>의 넓이는 몇 cm²?`, a*hh/2), ()=>intQ(`윗변 ${a} cm, 아랫변 ${a+b} cm, 높이 ${hh} cm인 <b>사다리꼴</b>의 넓이는 몇 cm²?`, (2*a+b)*hh/2), ()=>intQ(`두 대각선이 ${a} cm, ${hh} cm인 <b>마름모</b>의 넓이는 몇 cm²?`, a*hh/2)])(); }},
+    return pickOne([()=>figQ(intQ(`이 <b>평행사변형</b>의 넓이는 몇 cm²?`, a*hh), FIG.para(a,hh)), ()=>figQ(intQ(`이 <b>삼각형</b>의 넓이는 몇 cm²?`, a*hh/2), FIG.tri(a,hh)),
+      ()=>figQ(intQ(`이 <b>사다리꼴</b>의 넓이는 몇 cm²?`, (2*a+b)*hh/2), FIG.trap(a,a+b,hh)), ()=>figQ(intQ(`이 <b>마름모</b>의 넓이는 몇 cm²?`, a*hh/2), FIG.rhom(a,hh))])(); }},
  {t:'2학기 1단원', n:'수의 범위와 올림·버림·반올림', sea:'autumn', e:'올림·버림·반올림', h:'이상·이하·초과·미만',
   gen:h=>{ if(!h){ const N=r2(1001,9998), [pl,u]=pickOne([['십',10],['백',100],['천',1000]]), how=pickOne(['올림','버림','반올림']);
       const v= how==='올림'? Math.ceil(N/u)*u : how==='버림'? Math.floor(N/u)*u : Math.round(N/u)*u; return intQ(`${N}을(를) <b>${how}</b>하여 <b>${pl}의 자리</b>까지 나타내면?`, v); }
@@ -1062,19 +1100,22 @@ const UNITS=[
     if(Math.random()<.5) return frQ(`${FRC(a,b)} × ${FRC(c,d)} = ?`, a*c, b*d);
     const w=r2(1,3), n=w*b+a; return frQ(`${frHTML(n,b)} × ${FRC(c,d)} = ?`, n*c, b*d); }},
  {t:'2학기 3단원', n:'합동과 대칭', sea:'autumn', e:'대칭축의 수', h:'합동인 도형의 대응각',
-  gen:h=>{ if(!h){ const [nm,k]=pickOne([['정삼각형',3],['정사각형',4],['정오각형',5],['정육각형',6],['정팔각형',8]]); return intQ(`<b>${nm}</b>의 대칭축은 모두 몇 개인가요?`, k); }
-    const a=r2(35,80), b=r2(35,80); return intQ(`두 삼각형 ㄱㄴㄷ과 ㄹㅁㅂ은 합동이에요.<br>각 ㄱ=${a}°, 각 ㄴ=${b}°일 때<br><b>각 ㅂ</b>은 몇 도인가요?`, 180-a-b); }},
+  gen:h=>{ if(!h){ const [nm,k]=pickOne([['정삼각형',3],['정사각형',4],['정오각형',5],['정육각형',6],['정팔각형',8]]); return figQ(intQ(`이 <b>${nm}</b>의 대칭축은 모두 몇 개인가요?`, k), FIG.ngon(k)); }
+    const a=r2(35,80), b=r2(35,80); return figQ(intQ(`두 삼각형은 합동이에요.<br><b>각 ㅂ</b>은 몇 도인가요?`, 180-a-b), FIG.cong(a,b)); }},
  {t:'2학기 4단원', n:'소수의 곱셈', sea:'winter', e:'소수 한 자리 수 × 자연수', h:'소수 × 소수', gen:null},
  {t:'2학기 5단원', n:'직육면체와 정육면체', sea:'winter', e:'면·모서리·꼭짓점', h:'모든 모서리의 길이의 합',
-  gen:h=>{ if(!h){ const [w,k]=pickOne([['면',6],['모서리',12],['꼭짓점',8]]); return pickOne([()=>intQ(`직육면체의 <b>${w}</b>은(는) 모두 몇 개인가요?`, k), ()=>intQ(`한 모서리가 ${r2(2,12)} cm인 정육면체에서 <b>보이지 않는 모서리</b>는 몇 개인가요? (겨냥도)`, 3)])(); }
-    if(Math.random()<.5){ const a=r2(2,15); return intQ(`한 모서리가 ${a} cm인 <b>정육면체</b>의 모든 모서리 길이의 합은 몇 cm?`, 12*a); }
-    const a=r2(2,12), b=r2(2,12), c=r2(2,12); return intQ(`가로 ${a} cm, 세로 ${b} cm, 높이 ${c} cm인 <b>직육면체</b>의 모든 모서리 길이의 합은 몇 cm?`, 4*(a+b+c)); }},
+  gen:h=>{ if(!h){ const [w,k]=pickOne([['면',6],['모서리',12],['꼭짓점',8]]);
+      return pickOne([()=>figQ(intQ(`직육면체의 <b>${w}</b>은(는) 모두 몇 개인가요?`, k), FIG.box('','','',false)), ()=>figQ(intQ(`겨냥도에서 <b>보이지 않는 모서리</b>(점선)는 몇 개인가요?`, 3), FIG.box('','','',true)),
+        ()=>figQ(intQ(`겨냥도에서 <b>보이는 꼭짓점</b>은 몇 개인가요?`, 7), FIG.box('','','',true))])(); }
+    if(Math.random()<.5){ const a=r2(2,15); return figQ(intQ(`이 <b>정육면체</b>의 모든 모서리 길이의 합은 몇 cm?`, 12*a), FIG.box(a,a,a,true,true)); }
+    const a=r2(2,12), b=r2(2,12), c=r2(2,12); return figQ(intQ(`이 <b>직육면체</b>의 모든 모서리 길이의 합은 몇 cm?`, 4*(a+b+c)), FIG.box(a,b,c,true)); }},
  {t:'2학기 6단원', n:'평균과 가능성', sea:'winter', e:'평균 구하기', h:'평균으로 모르는 값 구하기',
   gen:h=>{ const n=r2(3,5), m=r2(12,40);
     let xs; do{ xs=Array.from({length:n},()=>m+r2(-8,8)); const diff=m*n-xs.reduce((a,b)=>a+b,0); xs[n-1]+=diff; }while(xs[n-1]<1);
     if(!h) return intQ(`${xs.join(', ')}의 <b>평균</b>은?`, m);
     return intQ(`${xs.slice(0,-1).join(', ')}, □의 평균이 <b>${m}</b>일 때 □는?`, xs[n-1]); }}
 ];
+const GEO=new Set([5,8,10]);   // 도형 단원은 다른 곳에서 공부해요
 function unitQ(idx, hard){
   const U=UNITS[idx];
   if(!U.gen){ const q=makeQ(hard); return {vert:q, show:fmtAns(q), check:v=>/^\d+(\.\d+)?$/.test(String(v).trim()) && isCorrect(v,q)}; }
@@ -1088,17 +1129,18 @@ function drawQ(){
       <div class="hint">${(S.master||{})[st]?`🏅 이 단원 마스터! (${S.unitRight||0}문제 맞힘) 계속 풀며 물과 씨앗을 모아요`:`이 단원 문제 ${S.unitRight||0}/${UNIT_GOAL} 맞히면 🏅 <b>단원 마스터</b> + 황금 씨앗!`}<br>다음 단원은 선생님이 열어 주면 다리 건너 마을에 새 건물이 생겨요 🌉</div>
       <div class="umap">${UNITS.map((u,k)=>`<span class="${k<st?'done':k===st?'now':''}" title="${u.t} ${u.n}">${(S.master||{})[k]?'🏅':k+1>6?k-5:k+1}</span>`).join('')}</div></div>
     <div class="pickq">
-    <button class="qbtn easy" data-h="0"><b>💧 쉬운 문제</b><small>${U.e} · 맞히면 물 1통</small></button>
-    <button class="qbtn hard" data-h="1"><b>🌱 어려운 문제</b><small>${U.h} · 맞히면 씨앗 1개 + 물 1통</small></button></div>
+    ${GEO.has(st)?`<p style="margin:0 0 8px;color:var(--ink)">📐 도형 단원은 교과서로 공부해요.<br>그동안 <b>앞에서 배운 계산 단원 복습</b> 문제가 나와요!</p>`:''}
+    <button class="qbtn easy" data-h="0"><b>💧 쉬운 문제</b><small>${GEO.has(st)?'계산 단원 복습':U.e} · 맞히면 물 1통</small></button>
+    <button class="qbtn hard" data-h="1"><b>🌱 어려운 문제</b><small>${GEO.has(st)?'계산 단원 복습 (어려운)':U.h} · 맞히면 씨앗 1개 + 물 1통</small></button></div>
     <div class="combo">연속 정답 ${S.combo}/3 → 3번 연속이면 ✨ 비료 또는 황금 씨앗!</div>
     <div class="cdots">${[0,1,2].map(k=>`<span class="${k<S.combo?'on':''}">${k<S.combo?'★':''}</span>`).join('')}</div>
-    <p style="color:var(--muted);font-size:14px;margin-top:10px">💡 앞 단원 복습 문제도 가끔 나와요 (복습은 레벨 칸에 안 세요).</p>`;
+    <p style="color:var(--muted);font-size:14px;margin-top:10px">💡 앞 계산 단원 복습 문제도 가끔 나와요.</p>`;
   document.querySelectorAll('.qbtn').forEach(b=>b.onclick=()=>askQ(b.dataset.h==='1'));
 }
 function askQ(hard){
-  const st=S.stage||0, review= st>0 && Math.random()<.25, idx= review? rand(0,st-1) : st, U=UNITS[idx];
+  const st=S.stage||0, calcPrev=[...Array(st).keys()].filter(k=>!GEO.has(k)), geo=GEO.has(st), review= geo || (calcPrev.length>0 && Math.random()<.25), idx= review? calcPrev[rand(0,calcPrev.length-1)] : st, U=UNITS[idx];
   const q=unitQ(idx, hard); cur={type:'q'};
-  const body = q.vert ? vertHTML(q.vert) : `<div class="qtext">${q.html}</div><input class="tans" id="ans" autocomplete="off" maxlength="12">${q.hint?`<div class="hint" style="margin-top:6px">${q.hint}</div>`:''}`;
+  const body = q.vert ? vertHTML(q.vert) : `${q.fig?`<div class="fig">${q.fig}</div>`:''}<div class="qtext">${q.html}</div><input class="tans" id="ans" autocomplete="off" maxlength="12">${q.hint?`<div class="hint" style="margin-top:6px">${q.hint}</div>`:''}`;
   $('body').innerHTML=`<div class="qcard"><span class="kind" style="background:${hard?'#c4572e':'var(--blue)'}">${hard?'🌱 어려운 문제':'💧 쉬운 문제'}</span>${review?`<span class="rv">🔁 복습 · ${U.t}</span>`:''}<br>
     ${body}<br><button class="go" id="ok">확인 ✔</button> <button class="back" id="bk">다른 문제</button><div class="fb" id="fb"></div></div>`;
   $('ans').focus(); $('ans').onkeydown=e=>{ if(e.key==='Enter') $('ok').click(); };
@@ -1113,7 +1155,7 @@ function askQ(hard){
       let got='💧 물 1통';
       if(hard){ const c=['carrot','carrot','tomato','tomato','pump'][rand(0,4)]; S.seeds[c]++; got+=` + ${CROPS[c].icon} ${CROPS[c].name} 씨앗`; bump('rSeed'); }
       if(S.combo>=3){ S.combo=0; if(Math.random()<.5){ S.fert++; got+=' + ✨ 비료!'; bump('rFert'); } else { S.seeds.gold++; got+=' + 🌟 황금 씨앗!'; bump('rSeed'); } }
-      if(!review){ S.unitRight=(S.unitRight||0)+1; S.master=S.master||{}; if(S.unitRight>=UNIT_GOAL && !S.master[st]){ S.master[st]=1; S.seeds.gold++; bump('rSeed'); got+=' + 🏅 단원 마스터! 🌟 황금 씨앗'; } }
+      if(!review || geo){ S.unitRight=(S.unitRight||0)+1; S.master=S.master||{}; if(S.unitRight>=UNIT_GOAL && !S.master[st]){ S.master[st]=1; S.seeds.gold++; bump('rSeed'); got+=' + 🏅 단원 마스터! 🌟 황금 씨앗'; } }
       msg=`<span class="fb ok">⭕ 정답! ${got}</span>`;
     }else{ S.combo=0; S.wrong=(S.wrong||0)+1; msg=`<span class="fb no">❌ 아쉬워요. 정답은 ${q.show}</span>`; }
     $('fb').outerHTML=`<div class="fb">${msg}</div>`;
@@ -1223,6 +1265,8 @@ const classNums=()=>[...parseNums(META.nums)].sort((a,b)=>a-b);
 function socialStart(){
   db.ref(`farmClasses/${CODE}/farms`).on('value', s=>{ const v=s.val()||{}; FR={}; Object.keys(v).forEach(k=>{ if(v[k]) FR[k]=v[k]; }); socialDraw(); });
   db.ref(`farmClasses/${CODE}/likes`).on('value', s=>{ LIKES=s.val()||{}; socialDraw(); });
+  db.ref(`farmClasses/${CODE}/stickers/${NUM}`).on('value', s=>{ const v=s.val()||{}; const old=Object.keys(STK).length; STK=v; if(old && Object.keys(v).length>old) toast('🎁 친구가 칭찬 스티커를 보냈어요! 👫 친구 탭에서 확인해요'); socialDraw(); });
+  db.ref(`farmClasses/${CODE}/stickers`).on('value', s=>{ STKALL=s.val()||{}; });
   db.ref(`farmClasses/${CODE}/tree`).on('value', s=>{ const v=s.val()||{}; TREE={round:v.round||1, goal:v.goal||30, drops:v.drops||{}}; socialDraw(); });
 }
 function sendLike(to){ return db.ref(`farmClasses/${CODE}/likes/${to}/${NUM}`).set(true); }
@@ -1255,11 +1299,41 @@ function normalizeF(F){
   if(typeof normalize==='function') return normalize(F);
   F.plots=Array.from({length:12},(_,i)=>(F.plots||[])[i]||null); F.animals=F.animals||[]; F.seeds=F.seeds||{}; F.harvests=F.harvests||0; F.plotsN=F.plotsN||6; return F;
 }
+
+/* ---------- 칭찬 스티커 (정해진 문구만 보낼 수 있어요) ---------- */
+const STICKERS=[['farm','🌟','농장이 멋져요'],['cute','🐮','동물이 귀여워요'],['calc','🧮','계산왕!'],['season','🌸','풍경이 예뻐요'],
+  ['crop','🥕','농사 장인'],['village','🏰','마을이 멋져요'],['cheer','💪','힘내! 응원해'],['best','👍','최고야!'],['learn','💡','나도 배울래'],
+  ['tree','🌳','나무 같이 키우자'],['thanks','🙏','고마워'],['wow','😮','우와, 대단해!']];
+const stkOf=id=>STICKERS.find(x=>x[0]===id)||STICKERS[0];
+function sendSticker(to,id){ return db.ref(`farmClasses/${CODE}/stickers/${to}/${NUM}`).set({s:id, t:firebase.database.ServerValue.TIMESTAMP}); }
+let STKALL={};
+function openStickers(){
+  if(!VISIT) return;
+  if(!canAct()){ toast('🔒 스티커는 농장 문이 열렸을 때 보낼 수 있어요'); return; }
+  closePop(); const sc=$('scene'), d=document.createElement('div'); d.className='pcard'; d.id='pop';
+  const mine=((STKALL[VISIT]||{})[NUM]||{}).s;
+  d.innerHTML=`<button class="x" onclick="closePop()">✕</button><h3>🎁 ${VISIT}번 친구에게 스티커</h3><p style="margin:2px 0 4px">하나를 골라 보내요${mine?` (지금 보낸 것: ${stkOf(mine)[1]})`:''}</p>
+    <div class="stkgrid">${STICKERS.map(([id,e,t])=>`<button onclick="giveSticker('${id}')"><span class="e">${e}</span>${t}</button>`).join('')}</div>`;
+  sc.appendChild(d); d.style.left=Math.max(8,(sc.clientWidth-300)/2)+'px'; d.style.top='120px'; d.style.width='300px';
+}
+function giveSticker(id){
+  const to=VISIT; if(!to) return; closePop();
+  sendSticker(to,id).then(()=>{ const [,e,t]=stkOf(id); toast(`${e} ${to}번 친구에게 '${t}' 스티커를 보냈어요!`); }).catch(()=>toast('⚠️ 스티커를 보내지 못했어요'));
+}
+function stickerBox(){
+  const L=Object.entries(STK||{}).filter(([k,v])=>v&&v.s).sort((a,b)=>(b[1].t||0)-(a[1].t||0));
+  if(!L.length) return `<div class="hint">아직 받은 스티커가 없어요. 친구 농장에 놀러 가서 먼저 보내 볼까요?</div>`;
+  const cnt={}; L.forEach(([,v])=>cnt[v.s]=(cnt[v.s]||0)+1);
+  return `<div style="font-size:24px;margin-bottom:4px">${Object.entries(cnt).map(([id,n])=>`${stkOf(id)[1]}${n>1?'×'+n:''}`).join(' ')}</div>
+    <div class="stklist">${L.map(([k,v])=>{ const [,e,t]=stkOf(v.s); return `<div><b>${k}번 친구</b>가 ${e} '${t}' 스티커를 보냈어요</div>`; }).join('')}</div>`;
+}
+
 function drawVisitBar(){
   let b=$('visitBar'); if(!b){ b=document.createElement('div'); b.className='visit'; b.id='visitBar'; $('scene').appendChild(b); }
   const done=(LIKES[VISIT]||{})[NUM];
   b.innerHTML=`👀 ${VISIT}번 친구 농장 · ⭐ Lv.${level()} · ❤️ ${likeN(VISIT)}
     <button class="lk" ${done?'disabled':''} onclick="likeFriend(${VISIT})">${done?'❤️ 좋아요 했어요':'🤍 좋아요'}</button>
+    <button class="sk" onclick="openStickers()">🎁 스티커</button>
     <button class="hm" onclick="goHome()">🏡 내 농장으로</button>`;
 }
 function likeFriend(n){
@@ -1301,12 +1375,13 @@ function drawFriends(){
       <div class="bar"><span style="width:${Math.round(pct*100)}%"></span></div>
       <div style="color:var(--muted)">💧 ${sum} / ${goal}통 · 내가 준 물 ${mine}통${done?' · 물을 준 친구는 황금 씨앗을 받아요':''}</div>
       <div class="row">${act}</div></div>
+    <div class="h" style="margin-top:14px">🎁 내가 받은 칭찬 스티커</div>${stickerBox()}
     <div class="h" style="margin-top:14px">👫 친구 농장 놀러 가기 <small style="color:var(--muted);font-family:inherit">내 농장 ❤️ ${likeN(NUM)}</small></div>
     ${VISIT?`<button class="act" style="width:100%;margin-bottom:8px" onclick="goHome()">🏡 내 농장으로 돌아가기</button>`:''}
     <div class="flist">${nums.map(card).join('')}</div>`;
 }
 
-Object.assign(window,{feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
+Object.assign(window,{openStickers,giveSticker,feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
 window.__t={screenOf, get S(){return S}, after, drawTop};
 const modelsP=loadModels(); modelsP.then(loadVillage);
 function startWorld(){ modelsP.then(()=>{ const l=$('loading'); if(l) l.remove(); initWorld(); }).catch(e=>{ $('loading').textContent='농장을 불러오지 못했어요 😢 새로고침해 주세요'; console.error(e); }); }
