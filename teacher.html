@@ -109,6 +109,7 @@ async function reclaim(){
 }
 
 /* ---------- 관리 화면 ---------- */
+const UNITN=['1-1 자연수의 혼합 계산','1-2 약수와 배수','1-3 대응 관계','1-4 약분과 통분','1-5 분수의 덧셈과 뺄셈','1-6 다각형의 둘레와 넓이','2-1 수의 범위와 어림하기','2-2 분수의 곱셈','2-3 합동과 대칭','2-4 소수의 곱셈','2-5 직육면체와 정육면체','2-6 평균과 가능성'];
 let META={}, FARMS={}, TREE={}, LIKES={}, CODE='', tick=null;
 const isOpen=()=>META.open===true && (!META.closeAt || now()<META.closeAt);
 function openDash(code){
@@ -135,7 +136,7 @@ function openDash(code){
       <button class="g" id="trN">🌱 새 나무 심기</button></div></div>
     <p class="small">학생들이 문제를 풀어 모은 물을 나무에 함께 줘요. 목표만큼 모이면 물을 준 학생은 황금 씨앗을 받아요. 다 자라면 새 나무를 심어 주세요.</p></div>
   <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">우리 반 농장 현황</h2><span class="small" id="sum"></span></div>
-    <div style="overflow:auto"><table><thead><tr><th>번호</th><th>농장 레벨</th><th>코인</th><th>수확</th><th>맞힌 문제</th><th>틀린 문제</th><th>정답률</th><th>❤️ 받은 좋아요</th><th>마지막 활동</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div style="overflow:auto"><table><thead><tr><th>번호</th><th>농장 레벨</th><th>지금 단원</th><th>코인</th><th>수확</th><th>맞힌 문제</th><th>틀린 문제</th><th>정답률</th><th>❤️ 받은 좋아요</th><th>마지막 활동</th></tr></thead><tbody id="tb"></tbody></table></div>
   </div>
   <div class="row" style="justify-content:flex-end"><button class="w" id="out">다른 반 관리하기</button></div>`;
   $('url').textContent=studentURL();
@@ -159,9 +160,9 @@ function render(){
   $('st').textContent=o?('🟢 농장 열림'+(META.closeAt?` · ${Math.max(0,Math.ceil((META.closeAt-now())/60000))}분 뒤 자동으로 닫힘`:'')):'🔒 농장 닫힘';
   $('op').textContent=o?'🔁 다시 열기 (시간 새로)':'🔓 농장 열기';
   const nums=parseNums(META.nums); let joined=0, R=0, W=0;
-  $('tb').innerHTML=nums.map(n=>{ const f=FARMS[n]; if(!f) return `<tr><td class="n">${n}번</td><td colspan="8" class="none">아직 들어오지 않았어요</td></tr>`;
+  $('tb').innerHTML=nums.map(n=>{ const f=FARMS[n]; if(!f) return `<tr><td class="n">${n}번</td><td colspan="9" class="none">아직 들어오지 않았어요</td></tr>`;
     joined++; const r=f.right||0, w=f.wrong||0; R+=r; W+=w; const rate=r+w?Math.round(r/(r+w)*100)+'%':'-';
-    return `<tr><td class="n">${n}번</td><td>⭐ ${f.lv||1}</td><td>🪙 ${Math.round((f.coins||0)*10)/10}</td><td>🧺 ${f.harvests||0}</td><td>⭕ ${r}</td><td>❌ ${w}</td><td>${rate}</td><td>❤️ ${Object.keys(LIKES[n]||{}).length}</td><td>${ago(f.updated)}</td></tr>`; }).join('');
+    return `<tr><td class="n">${n}번</td><td>⭐ ${f.lv||1}</td><td style="font-size:14px">${UNITN[f.stage||0]}</td><td>🪙 ${Math.round((f.coins||0)*10)/10}</td><td>🧺 ${f.harvests||0}</td><td>⭕ ${r}</td><td>❌ ${w}</td><td>${rate}</td><td>❤️ ${Object.keys(LIKES[n]||{}).length}</td><td>${ago(f.updated)}</td></tr>`; }).join('');
   { const sum=Object.values(TREE.drops||{}).reduce((a,b)=>a+(+b||0),0), goal=TREE.goal||30, giv=Object.values(TREE.drops||{}).filter(v=>+v>0).length;
     $('trR').textContent=`· ${TREE.round||1}번째 나무`; $('trS').textContent=`💧 ${sum} / ${goal}통 · 물을 준 학생 ${giv}명 ${sum>=goal?'· 🍎 다 자랐어요!':''}`; }
   $('sum').textContent=`참여 ${joined}/${nums.length}명 · 반 전체 정답률 ${R+W?Math.round(R/(R+W)*100)+'%':'-'}`;
