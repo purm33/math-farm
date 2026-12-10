@@ -33,6 +33,7 @@ const firebaseConfig = {
   /* 위쪽 자원 막대 */
   .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--paper);border-radius:16px;padding:8px 14px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
   .top .title{font-family:'Jua';font-size:24px;margin-right:auto}
+  .res small{font-family:'Gowun Dodum',sans-serif;font-size:12px;color:var(--muted);margin-left:3px}
   .res{font-family:'Jua';font-size:19px;background:#f3ead6;border-radius:999px;padding:4px 12px;white-space:nowrap}
   .res.pop{animation:pop .5s}
   @keyframes pop{40%{transform:scale(1.25);background:#ffe38a}}
@@ -283,7 +284,7 @@ let R, scene, cam, hemi, sun;
 const LIB = {};
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 const PLOT_W = 2.4, PLOT_D = 1.8;
-const plotPos = i => ({ x: -4.5 + (i % 4) * 3.0, z: -1.6 + Math.floor(i / 4) * 2.4 });
+const plotPos = i => ({ x: -5.1 + (i % 4) * 3.4, z: -2.1 + Math.floor(i / 4) * 2.6 });   // 밭 사이에 길이 생기도록 간격을 넓힘
 const plotObjs = [];      // 밭마다 {g, soil, furrows, crop, mark, ghost, key}
 let selPlot = null, worldReady = false, builtLv = 0;
 const buildings = {};
@@ -698,6 +699,25 @@ function heroGo(i, act){   // 밭 앞으로 걸어가서 동작하기
   hero.target={x:x+(Math.random()-.5)*.8, z:z+PLOT_D/2+.55}; hero.then=act; hero.busy=0; heroPlay('walk');
 }
 function heroCheer(){ if(!hero||JOB||JOBS.length) return; hero.target=null; hero.then=null; hero.busy=1; heroPlay('emote-yes'); }
+
+/* ---------- 길 찾기: 밭을 밟지 않고 밭 사이 길로 걸어가요 ---------- */
+function plotRects(){ const R=[]; if(!S) return R; for(let i=0;i<(S.plotsN||0);i++){ const {x,z}=plotPos(i); R.push([x-PLOT_W/2-.1, x+PLOT_W/2+.1, z-PLOT_D/2-.1, z+PLOT_D/2+.1]); } return R; }
+function segFree(a,b,R){ const L=Math.hypot(b.x-a.x,b.z-a.z), n=Math.max(2,Math.ceil(L/.15));
+  for(let k=1;k<n;k++){ const t=k/n, x=a.x+(b.x-a.x)*t, z=a.z+(b.z-a.z)*t; for(const r of R) if(x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]) return false; } return true; }
+function heroRoute(){
+  if(!hero||!hero.target) return; const R=plotRects(), a={x:hero.o.position.x,z:hero.o.position.z}, b=hero.target;
+  hero.path=[]; if(!R.length || segFree(a,b,R)) return;
+  // 밭 둘레 길(가로·세로 통로)이 만나는 점들
+  const xs=[-6.8,-3.4,0,3.4,6.8], zs=[-3.4,-.8,1.8,4.2];   // 밭 사이 길의 가운데
+  const N=[a]; xs.forEach(x=>zs.forEach(z=>N.push({x,z}))); N.push(b);
+  const n=N.length, dist=Array(n).fill(1e9), prev=Array(n).fill(-1), done=Array(n).fill(false); dist[0]=0;
+  for(let it=0;it<n;it++){ let u=-1; for(let k=0;k<n;k++) if(!done[k]&&(u<0||dist[k]<dist[u])) u=k; if(u<0||dist[u]>=1e9) break; done[u]=true; if(u===n-1) break;
+    for(let v=0;v<n;v++){ if(done[v]) continue; const d=Math.hypot(N[u].x-N[v].x,N[u].z-N[v].z); if(dist[u]+d<dist[v] && segFree(N[u],N[v],R)){ dist[v]=dist[u]+d; prev[v]=u; } } }
+  if(prev[n-1]<0) return;   // 길을 못 찾으면 그냥 곧장
+  const P=[]; for(let v=n-1; v>0; v=prev[v]) P.unshift(N[v]);
+  hero.target=P.shift(); hero.path=P;
+}
+
 function heroUpdate(dt){
   fxUpdate(dt); camTween(dt); popUpdate(dt); animalMarkUpdate(clock.elapsedTime);
   if(!hero) return; hero.mx.update(dt);
@@ -710,11 +730,12 @@ function heroUpdate(dt){
   if(!JOB && JOBS.length){                         // 다음 일 하러 출발
     JOB=JOBS.shift();
     if(JOB.pos){ JOB.pos=typeof JOB.i==='string'&&animals[+JOB.i.slice(1)]?penSpot(+JOB.i.slice(1)):JOB.pos; hero.target={x:JOB.pos.x, z:JOB.pos.z}; if(JOB.walk) hero.speed=JOB.walk; }
-    else { const {x,z}=plotPos(JOB.i); hero.target={x:x-PLOT_W/2-.35, z:z+.35}; } hero.busy=1; heroPlay('walk');
+    else { const {x,z}=plotPos(JOB.i); hero.target={x:x-PLOT_W/2-.35, z:z+.35}; } heroRoute(); hero.busy=1; heroPlay('walk');
   }
   if(hero.target){
     const p=hero.o.position, dx=hero.target.x-p.x, dz=hero.target.z-p.z, d=Math.hypot(dx,dz);
-    if(d<.06){ hero.target=null; hero.o.rotation.y=JOB&&JOB.face!=null?JOB.face:Math.PI/2;   // 옆에서 밭을 보고 일하기 (얼굴도 보이게)
+    if(d<.06 && hero.path && hero.path.length){ hero.target=hero.path.shift(); }
+    else if(d<.06){ hero.target=null; hero.o.rotation.y=JOB&&JOB.face!=null?JOB.face:Math.PI/2;   // 옆에서 밭을 보고 일하기 (얼굴도 보이게)
       if(JOB){ JOB.t=0; if(hero.acts[JOB.anim]){ hero.cur=null; heroPlay(JOB.anim); } } else { hero.busy=0; heroPlay('idle'); } }
     else { const sp=Math.min(d, (hero.speed||3.4)*dt); p.x+=dx/d*sp; p.z+=dz/d*sp; p.y=(Math.abs(p.x+7)<1.25 && Math.abs(p.z-STREAM_Z)<1.5)?.3:0;
       const ry=Math.atan2(dx,dz); hero.o.rotation.y += (((ry-hero.o.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI)*.25; }
@@ -765,11 +786,12 @@ function drawTop0(){
   $('who').innerHTML= PREVIEW? '👩‍🏫 미리보기' : `반 ${CODE} · ${NUM}번 <button onclick="logout()">바꾸기</button>`;
   $('state').className='state '+(isOpen()?'open':'closed');
   $('state').textContent=isOpen()?('🟢 농장 열림'+(META.closeAt?` · ${Math.max(0,Math.ceil((META.closeAt-now())/60000))}분 남음`:'')):'🔒 농장 닫힘 · 구경만';
-  $('rCoin').textContent=`🪙 ${fmtCoin(S.coins)}`;
-  $('rWater').textContent=`💧 ${S.water}`;
-  $('rSeed').textContent=`🌱 ${S.seeds.carrot+S.seeds.tomato+S.seeds.pump+S.seeds.gold}`;
-  $('rFert').textContent=`✨ ${S.fert}`;
+  $('rCoin').innerHTML=`🪙 ${fmtCoin(S.coins)}<small>코인</small>`;
+  $('rWater').innerHTML=`💧 ${S.water}<small>물</small>`;
+  $('rSeed').innerHTML=`🌱 ${S.seeds.carrot+S.seeds.tomato+S.seeds.pump+S.seeds.gold}<small>씨앗</small>`;
+  $('rFert').innerHTML=`✨ ${S.fert||0}<small>비료</small> · 🌾 ${S.feed||0}<small>사료</small>`;
   $('rLv').textContent=`⭐ Lv.${level()}`;
+  $('rSeed').title=`당근 ${S.seeds.carrot} · 토마토 ${S.seeds.tomato} · 호박 ${S.seeds.pump} · 황금 ${S.seeds.gold}`;
   { const U=UNITS[S.stage||0]; $('unitTitle').textContent=`5학년 ${U.t} · ${U.n}`; }
 }
 const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-44032;return w+((c>=0&&c%28)?a:b)};
