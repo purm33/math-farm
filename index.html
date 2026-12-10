@@ -245,7 +245,7 @@ function normalize(raw){
   return raw;
 }
 function save(){
-  if(!S||!isOpen()||VISIT) return;
+  if(!S||!isOpen()||VISIT||PREVIEW) return;
   const data=JSON.parse(JSON.stringify(S)); data.updated=firebase.database.ServerValue.TIMESTAMP; data.lv=level();
   db.ref(`farmClasses/${CODE}/farms/${NUM}`).set(data).catch(()=>toast('⚠️ 저장하지 못했어요. 농장 문이 닫혔는지 확인해요.'));
 }
@@ -762,7 +762,7 @@ function screenOf(i){
 function drawTop(){ if(MY){ const v=S; S=MY; try{ drawTop0(); } finally{ S=v; } return; } drawTop0(); }
 function drawTop0(){
   if(!S) return;
-  $('who').innerHTML=`반 ${CODE} · ${NUM}번 <button onclick="logout()">바꾸기</button>`;
+  $('who').innerHTML= PREVIEW? '👩‍🏫 미리보기' : `반 ${CODE} · ${NUM}번 <button onclick="logout()">바꾸기</button>`;
   $('state').className='state '+(isOpen()?'open':'closed');
   $('state').textContent=isOpen()?('🟢 농장 열림'+(META.closeAt?` · ${Math.max(0,Math.ceil((META.closeAt-now())/60000))}분 남음`:'')):'🔒 농장 닫힘 · 구경만';
   $('rCoin').textContent=`🪙 ${fmtCoin(S.coins)}`;
@@ -1251,10 +1251,46 @@ async function join(code,num){
   }catch(e){ console.error(e); $('jMsg').textContent='연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; }
   finally{ const g=$('jGo'); if(g) g.disabled=false; }
 }
+
+/* ================== 선생님 미리보기 (index.html?preview=단원번호) ================== */
+const PVQ=new URLSearchParams(location.search);
+const PREVIEW=PVQ.has('preview');
+function pvBar(){
+  let b=$('pvBar'); if(!b){ b=document.createElement('div'); b.id='pvBar'; b.style.cssText='position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:7;display:flex;gap:6px;align-items:center;background:rgba(47,42,34,.92);color:#fff;border-radius:999px;padding:6px 8px 6px 16px;font-family:Jua;font-size:18px;white-space:nowrap'; $('scene').appendChild(b); }
+  const k=S.stage||0, U=UNITS[k];
+  b.innerHTML=`👩‍🏫 미리보기 · Lv.${k+1} ${U.t} ${U.n}
+    <button onclick="pvGo(${k-1})" ${k<=0?'disabled':''} style="font-size:15px;padding:6px 10px">◀ 이전</button>
+    <button onclick="pvGo(${k+1},true)" ${k>=UNITS.length-1?'disabled':''} style="font-size:15px;padding:6px 10px;background:#3fa34d;color:#fff">다음 단원 열기 ▶</button>
+    <button onclick="pvTour()" style="font-size:15px;padding:6px 10px;background:#ffb02e;color:#2f2a22">🎬 1단원부터 끝까지</button>`;
+}
+let pvTouring=false;
+function pvGo(k, animate){
+  if(cutting) return; k=Math.max(0,Math.min(UNITS.length-1,k));
+  if(animate && k===(S.stage||0)+1){ setStage(k); }
+  else { S.stage=k; buildVillage(); applySeason(); drawWorld(); drawTop(); drawSide(); }
+  setTimeout(pvBar,50);
+}
+function pvTour(){
+  if(cutting||pvTouring) return; pvTouring=true; S.stage=0; buildVillage(); applySeason(); drawWorld(); drawTop(); drawSide(); pvBar();
+  const next=()=>{ if((S.stage||0)>=UNITS.length-1){ pvTouring=false; toast('🏰 12단원까지 다 둘러봤어요!'); setTimeout(viewVillage,800); return; }
+    setStage((S.stage||0)+1); pvBar(); const w=setInterval(()=>{ if(!cutting){ clearInterval(w); pvBar(); setTimeout(next,1200); } },300); };
+  setTimeout(next,1200);
+}
+function startPreview(){
+  const k=Math.max(0,Math.min(UNITS.length-1,parseInt(PVQ.get('preview'),10)||0));
+  CODE='미리보기'; NUM=0; META={open:true}; wasOpen=true;
+  S=fresh(); S.char='kk-hood-green'; S.pet='dog'; S.harvests=20; S.coins=99; S.water=5; S.feed=3;
+  S.animals=['chicken','cow','pig','bunny','chicken']; S.stage=k;
+  const t=now(); S.plotsN=8; S.plots=[{crop:'carrot',plantedAt:t-30*H,wateredAt:t-30*H,gold:false},{crop:'tomato',plantedAt:t-20*H,wateredAt:t-20*H,gold:false},{crop:'pump',plantedAt:t-60*H,wateredAt:t-60*H,gold:true},{crop:'carrot',plantedAt:t,wateredAt:0,gold:false},null,null,{crop:'tomato',plantedAt:t-50*H,wateredAt:t-50*H,gold:false},null,null,null,null,null];
+  $('join').remove(); startWorld();
+  const w=setInterval(()=>{ if(worldReady && villageReady && hero){ clearInterval(w); buildVillage(); pvBar(); $('who').innerHTML='👩‍🏫 미리보기'; } },300);
+}
+
 function CHAR_SAVE(){ try{ localStorage.setItem('mathFarmChar_'+CODE+'_'+NUM, S.char); }catch(e){} if(isOpen()) save(); }
 function logout(){ try{ localStorage.removeItem('mathFarmJoin'); }catch(e){} location.reload(); }
 $('jGo').onclick=()=>join($('jCode').value.trim(), parseInt($('jNum').value,10));
 $('jNum').onkeydown=e=>{ if(e.key==='Enter') $('jGo').click(); };
+if(PREVIEW) setTimeout(startPreview,0);
 try{ const j=JSON.parse(localStorage.getItem('mathFarmJoin')); if(j){ $('jCode').value=j.code; $('jNum').value=j.num; } }catch(e){}
 
 
@@ -1381,7 +1417,7 @@ function drawFriends(){
     <div class="flist">${nums.map(card).join('')}</div>`;
 }
 
-Object.assign(window,{openStickers,giveSticker,feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
+Object.assign(window,{pvGo,pvTour,openStickers,giveSticker,feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
 window.__t={screenOf, get S(){return S}, after, drawTop};
 const modelsP=loadModels(); modelsP.then(loadVillage);
 function startWorld(){ modelsP.then(()=>{ const l=$('loading'); if(l) l.remove(); initWorld(); }).catch(e=>{ $('loading').textContent='농장을 불러오지 못했어요 😢 새로고침해 주세요'; console.error(e); }); }

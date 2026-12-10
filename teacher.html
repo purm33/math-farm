@@ -129,7 +129,7 @@ function openDash(code){
     </div>
     <div class="row" style="margin-top:10px;gap:8px"><b>📘 지금 배우는 단원</b>
       <select id="un" style="width:auto">${UNITN.map((u,k)=>`<option value="${k}">${u}</option>`).join('')}</select>
-      <button class="g" id="unGo">이 단원 열기</button><span class="small" id="unNow"></span></div>
+      <button class="g" id="unGo">이 단원 열기</button> <button class="w" id="unPv">👀 미리보기</button><span class="small" id="unNow"></span></div>
     <p class="small">단원을 열면 학생들 농장이 레벨업하고, 주인공이 다리를 건너 마을에 새 건물을 지어요. 학생이 문제를 많이 풀어도 단원은 선생님이 열어야 넘어가요.</p>
     <p class="small">열려 있는 동안만 학생들이 문제를 풀고 농사를 지을 수 있어요. 닫혀 있으면 구경만 할 수 있고, 작물은 계속 자라요.</p>
     <div class="msg" id="dm"></div>
@@ -147,6 +147,7 @@ function openDash(code){
   $('op').onclick=async()=>{ const m=+$('mins').value; try{ await db.ref(`farmClasses/${CODE}/meta`).update({open:true, closeAt: m? now()+m*60000 : null}); $('dm').textContent=''; }catch(e){ $('dm').textContent='열지 못했어요: 이 기기에서 이 반을 관리할 권한이 없어요. "다른 반 관리하기"에서 비밀번호로 이어하기 해 주세요.'; } };
   $('unGo').onclick=async()=>{ const k=+$('un').value; if((META.unit||0)>k && !confirm('앞 단원으로 되돌릴까요? 학생들 레벨도 내려가요.')) return;
     try{ await db.ref(`farmClasses/${CODE}/meta`).update({unit:k}); $('dm').textContent=''; }catch(e){ $('dm').textContent='단원을 열지 못했어요: 이 기기에서 이 반을 관리할 권한이 없어요.'; } };
+  $('unPv').onclick=()=>window.open(studentURL()+'?preview='+$('un').value,'_blank');
   $('cl').onclick=async()=>{ try{ await db.ref(`farmClasses/${CODE}/meta`).update({open:false, closeAt:null}); }catch(e){ $('dm').textContent='닫지 못했어요: '+e.message; } };
   $('out').onclick=()=>{ store.del('farmTeacherCode'); location.reload(); };
   db.ref(`farmClasses/${code}/meta`).on('value',s=>{ if(!s.exists()){ store.del('farmTeacherCode'); home(); return; } META=s.val(); render(); });
