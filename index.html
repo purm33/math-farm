@@ -689,20 +689,60 @@ function heroLoad(id){
   if(!heroCache[id]) heroCache[id]=fetch(`chars/${id}.json`).then(r=>r.json()).then(j=>new Promise((ok,bad)=>new GLTFLoader().parse(b64ToBuf(j.glb),'',ok,bad)));
   return heroCache[id];
 }
+
+/* ================== 👕 옷장: 계절 옷과 모자 ================== */
+const OUTFITS={ pink:{icon:'🌸', name:'벚꽃 옷', sea:'spring', hue:335, sat:.75, cost:6}, sea:{icon:'🌊', name:'바다 옷', sea:'summer', hue:195, sat:.85, cost:6},
+  maple:{icon:'🍁', name:'단풍 옷', sea:'autumn', hue:20, sat:.85, cost:6}, snow:{icon:'❄️', name:'눈꽃 옷', sea:'winter', hue:355, sat:.8, cost:6},
+  leaf:{icon:'🌿', name:'새싹 옷', sea:'', hue:110, sat:.7, cost:6}, violet:{icon:'💜', name:'보라 옷', sea:'', hue:275, sat:.65, cost:6} };
+const HATS={ straw:{icon:'👒', name:'밀짚모자', sea:'summer', cost:5}, santa:{icon:'🎅', name:'산타 모자', sea:'winter', cost:5}, flower:{icon:'🌼', name:'꽃 머리띠', sea:'spring', cost:5}, beret:{icon:'🍂', name:'가을 베레모', sea:'autumn', cost:5} };
+const SEA_KO={spring:'봄',summer:'여름',autumn:'가을',winter:'겨울'};
+const texCache={};
+function recolorTex(map, o){
+  const key=map.uuid+'|'+o; if(texCache[key]) return texCache[key];
+  const img=map.image, c=document.createElement('canvas'); c.width=img.width; c.height=img.height; const x=c.getContext('2d'); x.drawImage(img,0,0);
+  const d=x.getImageData(0,0,c.width,c.height), a=d.data, O=OUTFITS[o];
+  for(let i=0;i<a.length;i+=4){ const r=a[i]/255,g=a[i+1]/255,b=a[i+2]/255, mx=Math.max(r,g,b), mn=Math.min(r,g,b), v=mx, sat=mx?(mx-mn)/mx:0;
+    let h=0; if(mx!==mn){ h= mx===r? (g-b)/(mx-mn)%6 : mx===g? (b-r)/(mx-mn)+2 : (r-g)/(mx-mn)+4; h*=60; if(h<0) h+=360; }
+    if(!(sat>.35 && (h<8||h>50) && v>.12)) continue;                 // 피부·머리카락·회색은 그대로
+    const H=O.hue/60, S2=Math.min(1,O.sat*(.6+sat*.5)), C=v*S2, X=C*(1-Math.abs(H%2-1)), m=v-C;
+    const [R,G,B]= H<1?[C,X,0]:H<2?[X,C,0]:H<3?[0,C,X]:H<4?[0,X,C]:H<5?[X,0,C]:[C,0,X];
+    a[i]=(R+m)*255; a[i+1]=(G+m)*255; a[i+2]=(B+m)*255; }
+  x.putImageData(d,0,0); const t=new THREE.CanvasTexture(c); t.flipY=map.flipY; t.colorSpace=map.colorSpace; t.wrapS=map.wrapS; t.wrapT=map.wrapT; t.magFilter=map.magFilter; t.minFilter=map.minFilter;
+  return texCache[key]=t;
+}
+function dressHero(o, wear){
+  if(!wear||!OUTFITS[wear]) return;
+  o.traverse(m=>{ if(m.isMesh && m.material && m.material.map && m.material.map.image){ m.material=m.material.clone(); m.material.map=recolorTex(m.material.map, wear); } });
+}
+function makeHat(id){
+  const g=new THREE.Group(), M=c=>new THREE.MeshStandardMaterial({color:c, roughness:.85, flatShading:true});
+  if(id==='straw'){ const br=new THREE.Mesh(new THREE.CylinderGeometry(.36,.38,.04,16),M(0xf2d27a)); const cr=new THREE.Mesh(new THREE.CylinderGeometry(.18,.21,.17,14),M(0xf2d27a)); cr.position.y=.09; const bd=new THREE.Mesh(new THREE.CylinderGeometry(.215,.215,.05,14),M(0xd9483b)); bd.position.y=.04; g.add(br,cr,bd); }
+  else if(id==='santa'){ const c=new THREE.Mesh(new THREE.ConeGeometry(.22,.38,12),M(0xd9483b)); c.position.y=.2; c.rotation.z=.25; const f=new THREE.Mesh(new THREE.TorusGeometry(.21,.06,8,16),M(0xffffff)); f.rotation.x=Math.PI/2; const p=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),M(0xffffff)); p.position.set(-.09,.38,0); g.add(c,f,p); }
+  else if(id==='flower'){ const band=new THREE.Mesh(new THREE.TorusGeometry(.21,.025,6,20),M(0x6cc35d)); band.rotation.x=Math.PI/2; g.add(band); [0xff9ec4,0xffd23f,0xffffff,0xff7aa2,0xb39ddb].forEach((c,k)=>{ const fl=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),M(c)); const a=k/5*Math.PI*2; fl.position.set(Math.cos(a)*.21,.03,Math.sin(a)*.21); g.add(fl); }); }
+  else if(id==='beret'){ const b=new THREE.Mesh(new THREE.SphereGeometry(.24,14,8,0,Math.PI*2,0,Math.PI/2),M(0xb5652b)); b.scale.y=.45; b.rotation.z=.15; const t=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.06,6),M(0x7a4520)); t.position.y=.12; g.add(b,t); }
+  g.traverse(m=>{ if(m.isMesh) m.castShadow=true; }); return g;
+}
+function hatHero(wrap, id){
+  if(!id||!HATS[id]) return; const hat=makeHat(id); wrap.add(hat); hat.scale.setScalar(2.1); hat.position.y=1.5; hat.userData.hat=1;
+  let head=null; wrap.traverse(b=>{ if(!head && b.isBone && /head/i.test(b.name)) head=b; });
+  wrap.userData.hatFollow=()=>{ if(!head) return; head.updateWorldMatrix(true,false); const p=new THREE.Vector3().setFromMatrixPosition(head.matrixWorld); wrap.worldToLocal(p); hat.position.set(p.x, p.y+.56, p.z); };
+}
+
 async function heroSpawn(){
   if(!worldReady||!S||!S.char) return;
-  if(hero && hero.id===S.char) return;
+  const wkey=(S.wear||'')+'|'+(S.hat||'');
+  if(hero && hero.id===S.char && hero.wkey===wkey) return;
   const id=S.char, g=await heroLoad(id);
   if(!S||S.char!==id) return;
   const pos = hero ? hero.o.position.clone() : new THREE.Vector3(HERO_HOME.x,0,HERO_HOME.z);
   if(hero) scene.remove(hero.o);
-  const o=SkeletonUtils.clone(g.scene); prep(o);
+  const o=SkeletonUtils.clone(g.scene); prep(o); dressHero(o, S.wear);
   o.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(o,true), k=1.55/b.getSize(new THREE.Vector3()).y;
-  const wrap=new THREE.Group(); o.scale.setScalar(k); o.position.y=-b.min.y*k; wrap.add(o); wrap.position.copy(pos); scene.add(wrap);
+  const wrap=new THREE.Group(); o.scale.setScalar(k); o.position.y=-b.min.y*k; wrap.add(o); wrap.position.copy(pos); scene.add(wrap); hatHero(wrap, S.hat);
   const mx=new THREE.AnimationMixer(o), acts={};
   g.animations.forEach(a=>{ acts[a.name]=mx.clipAction(a); });
   ['pick-up','emote-yes','interact-right','jump'].forEach(n=>{ if(acts[n]){ acts[n].setLoop(THREE.LoopOnce); acts[n].clampWhenFinished=true; } });
-  hero={id, o:wrap, mx, acts, cur:null, target:null, then:null, busy:0, wait:3}; petSync();
+  const keep=hero&&hero.id===id?{rot:hero.o.rotation.y}:null; hero={id, wkey, o:wrap, mx, acts, cur:null, target:null, then:null, busy:0, wait:3}; if(keep) wrap.rotation.y=keep.rot; petSync();
   heroPlay('idle');
   mx.addEventListener('finished',()=>{ if(hero && hero.mx===mx && !JOB){ hero.busy=0; heroPlay('idle'); } });
 }
@@ -758,6 +798,7 @@ function heroRoute(){
 }
 
 function heroUpdate(dt){
+  if(hero && hero.o.userData.hatFollow) hero.o.userData.hatFollow();
   fxUpdate(dt); camTween(dt); popUpdate(dt); animalMarkUpdate(clock.elapsedTime);
   if(!hero) return; hero.mx.update(dt);
   if(JOB && JOB.t!=null){                          // 밭 앞에서 일하는 중
@@ -1509,6 +1550,9 @@ function drawShop(){
       ${Object.entries(PETS).map(([k,P])=>`<div class="item"><span class="ic">${P.icon}</span><span class="tx"><b>반려${P.name}</b>${S.pet===k?'지금 함께 다녀요 💕':'내 캐릭터를 졸졸 따라다녀요'+(S.pet?' (지금 친구와 바꿔요)':'')}</span><button data-b="pet-${k}" ${S.pet!==k&&S.coins>=P.cost?'':'disabled'}>${S.pet===k?'함께해요':'🪙 '+P.cost}</button></div>`).join('')}
       <div class="item"><span class="ic">🌾</span><span class="tx"><b>동물 사료 1포대</b>동물을 눌러 먹이를 줘요 · 가진 것 ${S.feed||0}포대</span><button data-b="feed" ${S.coins>=FEEDCOST?'':'disabled'}>🪙 ${FEEDCOST}</button></div>
       ${(S.stage||0)>=POOL_K? `<div class="h" style="margin:10px 0 6px">🏊 수영장 놀이 용품</div>`+Object.entries(TOYS).map(([k,T])=>`<div class="item"><span class="ic">${T.icon}</span><span class="tx"><b>${T.name} <small style="color:var(--muted)">${T.sea}</small></b>${T.desc}</span><button data-b="toy-${k}" ${(S.toys||{})[k]?'disabled':S.coins>=T.cost?'':'disabled'}>${(S.toys||{})[k]?'있어요':'🪙 '+T.cost}</button></div>`).join('') : ''}
+      <div class="h" style="margin:10px 0 6px">👕 옷장 <small style="color:var(--muted);font-family:inherit">계절 옷은 그 계절에만 살 수 있어요 · 지금 ${SEA_KO[seasonNow()]}</small></div>
+      ${[...Object.entries(OUTFITS).map(([k,O])=>['o',k,O]), ...Object.entries(HATS).map(([k,O])=>['h',k,O])].map(([t,k,O])=>{ const own=(S.closet||{})[k], wearing= t==='o'? S.wear===k : S.hat===k, can=!O.sea||O.sea===seasonNow();
+        return `<div class="item"><span class="ic">${O.icon}</span><span class="tx"><b>${O.name} <small style="color:var(--muted)">${O.sea?SEA_KO[O.sea]:'언제나'}</small></b>${own?(wearing?'지금 입고 있어요 😊':'옷장에 있어요'):(can?'':'이 계절이 오면 살 수 있어요')}</span><button data-b="${own?'wear':'cl'}-${t}-${k}" ${own||(can&&S.coins>=O.cost)?'':'disabled'}>${own?(wearing?'벗기':'입기'):'🪙 '+O.cost}</button></div>`; }).join('')}
       <div class="item"><span class="ic">🐾</span><span class="tx"><b>동물 우리 더 짓기</b>지금 ${S.pens||1}개 / 최대 3개 · 우리마다 동물 ${PEN_CAP}마리</span><button data-b="pen" ${S.coins>=PENCOST&&(S.pens||1)<3?'':'disabled'}>🪙 ${PENCOST}</button></div>
       ${Object.entries(SHELTERS).map(([k,H])=>{ const have=(S.shelter||[]).slice(0,S.pens||1).filter(sh=>sh[k]||(sh.shed&&k!=='shed')).length; return `<div class="item"><span class="ic">${H.icon}</span><span class="tx"><b>${H.name}</b>${H.for} · 우리 ${have}/${S.pens||1}개에 있어요</span><button data-b="sh-${k}" ${S.coins>=H.cost&&have<(S.pens||1)?'':'disabled'}>🪙 ${H.cost}</button></div>`; }).join('')}
       <div class="item"><span class="ic">🟫</span><span class="tx"><b>밭 넓히기</b>지금 ${S.plotsN}칸 / 최대 ${MAXPLOTS}칸</span><button data-b="plot" ${S.coins>=PLOTCOST&&S.plotsN<MAXPLOTS?'':'disabled'}>🪙 ${PLOTCOST}</button></div></div>`;
@@ -1518,6 +1562,8 @@ function drawShop(){
     if(t.startsWith('pet-')){ const k=t.slice(4), P=PETS[k]; S.coins-=P.cost; S.pet=k; after(`${P.icon} 반려${P.name}가 생겼어요! 내 캐릭터를 따라다녀요.`); }
     else if(t.startsWith('an-')){ const k=t.slice(3), A=ANIMALS[k]; S.coins-=A.cost; S.animals.push(k); (S.fed=S.fed||[]).push(0); after(`${A.icon} ${A.name}이(가) 농장에 왔어요!`); }
     else if(t==='feed'){ S.coins-=FEEDCOST; S.feed=(S.feed||0)+1; after('🌾 사료를 한 포대 샀어요! 동물을 눌러 먹이를 줘요.'); }
+    else if(t.startsWith('cl-')){ const [,ty,k]=t.split('-'), O=ty==='o'?OUTFITS[k]:HATS[k]; if(S.coins>=O.cost){ S.coins-=O.cost; S.closet=S.closet||{}; S.closet[k]=1; if(ty==='o') S.wear=k; else S.hat=k; after(`${O.icon} ${O.name}을(를) 샀어요! 바로 입었어요`); heroSpawn(); } }
+    else if(t.startsWith('wear-')){ const [,ty,k]=t.split('-'); if(ty==='o') S.wear= S.wear===k?'':k; else S.hat= S.hat===k?'':k; after('👕 옷을 갈아입었어요'); heroSpawn(); }
     else if(t.startsWith('toy-')){ const k=t.slice(4), T=TOYS[k]; if(S.coins>=T.cost && !(S.toys||{})[k]){ S.coins-=T.cost; S.toys=S.toys||{}; S.toys[k]=1; after(`${T.icon} ${T.name}을(를) 샀어요! 마을 수영장을 눌러 놀아요`); } }
     else if(t==='pen'){ buyPen(); }
     else if(t.startsWith('sh-')){ buyShelter(t.slice(3)); }
