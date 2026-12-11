@@ -574,14 +574,14 @@ function critterUpdate(dt,t){
       c.g.rotation.y=Math.atan2(Math.cos(a)*1.6, Math.cos(a*1.3)*1.56); const f=Math.sin(t*18+c.ph)*1.1; c.w1.rotation.y=-f; c.w2.rotation.y=f; return; }
     c.g.visible=SEAS.cur!=='winter';
     if(!c.g.visible) return;
-    if(!c.goal){ c.wait-=dt; c.b.position.y=0; if(c.wait<=0){ for(let k=0;k<10;k++){ const x=c.home.x+(Math.random()-.5)*5, z=c.home.z+(Math.random()-.5)*5; if(!blocked(x,z)&&!nearBuilt(x,z)){ c.goal={x,z}; break; } } c.wait=1.5+Math.random()*4; } return; }
+    if(!c.goal){ c.wait-=dt; c.b.position.y=0; if(c.wait<=0){ for(let k=0;k<10;k++){ const x=c.home.x+(Math.random()-.5)*5, z=c.home.z+(Math.random()-.5)*5; if(!blocked(x,z)&&!nearBuilt(x,z)&&navFreeLine(c.G||(c.G=navGrid()),c.g.position,{x,z})){ c.goal={x,z}; break; } } c.wait=1.5+Math.random()*4; c.G=null; } return; }
     const dx=c.goal.x-c.g.position.x, dz=c.goal.z-c.g.position.z, d=Math.hypot(dx,dz);
     if(d<.08){ c.goal=null; return; }
     c.g.rotation.y=Math.atan2(dx,dz); c.hop+=dt*7; const st=Math.min(d,dt*1.3);
     c.g.position.x+=dx/d*st; c.g.position.z+=dz/d*st; c.b.position.y=Math.abs(Math.sin(c.hop))*.22;
   });
   // 가로등: 저녁·밤에 켜기
-  if(SEAS.lamps){ const h=new Date(now()).getHours(), on=!(h>=6&&h<17)||rain; SEAS.lamps.forEach(m=>m.emissiveIntensity=on?2.2:.25); }
+  if(SEAS.lamps){ const h=new Date(now()).getHours(), on=!(h>=6&&h<17)||rain||dusk(); SEAS.lamps.forEach(m=>m.emissiveIntensity=on?2.2:.25); }
 }
 const MOODX={};
 function buildMoodDecor(){
@@ -603,7 +603,7 @@ function buildMoodDecor(){
   // ✨ 반딧불이 (한여름 저녁·밤)
   { const n=40, pos=new Float32Array(n*3); for(let k=0;k<n;k++){ pos[k*3]=Math.random()*36-20; pos[k*3+1]=.4+Math.random()*1.6; pos[k*3+2]=Math.random()*26-14; }
     const gg=new THREE.BufferGeometry(); gg.setAttribute('position',new THREE.BufferAttribute(pos,3));
-    const p=new THREE.Points(gg,new THREE.PointsMaterial({color:0xeaff7a,size:.22,transparent:true,opacity:.9,depthWrite:false,fog:false})); p.userData.base=pos.slice(); scene.add(p); p.visible=false; MOODX.firefly=p; }
+    const p=new THREE.Points(gg,new THREE.PointsMaterial({color:0xeaff7a,size:.32,transparent:true,opacity:.9,depthWrite:false,fog:false})); p.userData.base=pos.slice(); scene.add(p); p.visible=false; MOODX.firefly=p; }
   // 허수아비
   { const g=new THREE.Group(), wood=M(0x9a6b3c);
     const p=new THREE.Mesh(new THREE.BoxGeometry(.12,1.9,.12),wood); p.position.y=.95; g.add(p);
@@ -624,9 +624,18 @@ function buildMoodDecor(){
         const m=new THREE.Mesh(bulb,mats[(j*4+k)%mats.length]); tg.localToWorld(m.position.copy(V)); g.add(m); } }); });
     scene.add(g); g.visible=false; g.userData.mats=mats; MOODX.lights=g; }
 }
-function moodUpdate(t){
+let DUSK=0, duskOn=false;
+const dusk=()=>Date.now()<DUSK;
+const ffSeason=()=>SEAS.cur==='summer'&&SEAS.sub===2;
+function fireflyDusk(){ if(!ffSeason()) return; if(dusk()){ toast('✨ 반딧불이가 날고 있어요!'); return; }
+  DUSK=Date.now()+30000; duskOn=true; toast('🌙 해가 지고 반딧불이가 날아올라요! (30초)'); }
+function moodUpdate(t,dt){
+  const fb=document.querySelector('.navpad .ffb'); if(fb){ const want=ffSeason()?'':'none'; if(fb.style.display!==want) fb.style.display=want; }
+  if(dusk()){ const q=Math.min(1,(dt||.016)*1.2); scene.background.lerp(new THREE.Color(0x24306a),q); scene.fog.color.copy(scene.background);
+    hemi.intensity+=(.45*LK.h-hemi.intensity)*q; sun.intensity+=(.25*LK.s-sun.intensity)*q; }
+  else if(duskOn){ duskOn=false; drawWorld(); }
   const rb=MOODX.rainbow; if(rb) rb.visible=SEAS.cur==='summer'&&SEAS.sub===1&&!raining();
-  const ff=MOODX.firefly; if(ff){ const h=new Date(now()).getHours(); ff.visible=SEAS.cur==='summer'&&SEAS.sub===2&&(h>=17||h<6);
+  const ff=MOODX.firefly; if(ff){ const h=new Date(now()).getHours(); ff.visible=ffSeason()&&(h>=17||h<6||dusk());
     if(ff.visible){ const a=ff.geometry.attributes.position.array, b=ff.userData.base; for(let k=0;k<a.length;k+=3){ a[k]=b[k]+Math.sin(t*.7+k)*.5; a[k+1]=b[k+1]+Math.sin(t*1.1+k*.3)*.25; a[k+2]=b[k+2]+Math.cos(t*.6+k)*.5; }
       ff.geometry.attributes.position.needsUpdate=true; ff.material.opacity=.55+.45*Math.sin(t*3); } }
   const L=MOODX.lights; if(L&&L.visible) L.userData.mats.forEach((m,k)=>m.emissiveIntensity=.6+1.2*(Math.sin(t*2.2+k*1.3)>0?1:0));
@@ -687,9 +696,9 @@ let wasRain=null;
 function seasonUpdate(dt,t){
   if(SEAS.cur==='summer'){ const rn=raining(); if(rn!==wasRain){ wasRain=rn; if(SEAS.pts) SEAS.pts.visible=rn;
       if(rn){ toast('🌧️ 소나기가 내려요!'); } drawWorld(); }
-    if(rn){ scene.background.lerp(new THREE.Color(0x8aa3b8), .05); scene.fog.color.copy(scene.background); hemi.intensity=Math.max(1.1,hemi.intensity-.01); sun.intensity=Math.max(1.2,sun.intensity-.02); } }
+    if(rn&&!dusk()){ scene.background.lerp(new THREE.Color(0x8aa3b8), .05); scene.fog.color.copy(scene.background); hemi.intensity=Math.max(1.1,hemi.intensity-.01); sun.intensity=Math.max(1.2,sun.intensity-.02); } }
   else wasRain=null;
-  streamUpdate(dt); critterUpdate(dt,t); moodUpdate(t);
+  streamUpdate(dt); critterUpdate(dt,t); moodUpdate(t,dt);
   const P=SEAS.pts; if(!P) return; const a=P.geometry.attributes.position.array, {ph,speed}=P.userData;
   for(let k=0;k<ph.length;k++){ a[k*3+1]-=speed*dt*(.7+(k%5)*.12); a[k*3]+=Math.sin(t*1.3+ph[k])*dt*.5; a[k*3+2]+=Math.cos(t*.9+ph[k])*dt*.3;
     if(a[k*3+1]<0){ a[k*3+1]=14+Math.random()*2; a[k*3]=CAMV.tx+Math.random()*44-22; a[k*3+2]=CAMV.tz+Math.random()*34-22; } }
@@ -766,7 +775,8 @@ function buildNavPad(){
   pad.innerHTML=`<div class="joy" title="끌어서 화면 옮기기"><div class="knob"></div></div>
     <button data-a="home" title="내 농장 처음 화면" style="width:auto;padding:0 14px;font-size:17px">🏡 농장</button>
     <button data-a="vil" title="다리 건너 우리 마을 보기" style="width:auto;padding:0 14px;font-size:17px">🏘️ 마을</button>
-    <button data-a="rot" class="rot" title="돌려보기 모드 켜기/끄기" style="width:auto;padding:0 14px;font-size:17px">🔄 돌려보기</button>`;
+    <button data-a="rot" class="rot" title="돌려보기 모드 켜기/끄기" style="width:auto;padding:0 14px;font-size:17px">🔄 돌려보기</button>
+    <button data-a="ff" class="ffb" title="해가 지고 반딧불이가 날아올라요" style="width:auto;padding:0 14px;font-size:17px;background:#2f3f7a;color:#fff6b0;display:none">✨ 반딧불이 저녁</button>`;
   $('scene').appendChild(pad);
   // 조이스틱: 끌면 그 방향으로 화면이 움직여요
   const joy=pad.querySelector('.joy'), knob=joy.querySelector('.knob'); let jv=null, jid=null;
@@ -778,7 +788,7 @@ function buildNavPad(){
   const jend=e=>{ if(e.pointerId!==jid) return; jid=null; jv=null; knob.style.transform=''; };
   ['pointerup','pointercancel'].forEach(ev=>joy.addEventListener(ev,jend));
   (function jloop(){ if(jv) panBy(jv.x*.28, jv.y*.28); requestAnimationFrame(jloop); })();
-  const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,vil:viewVillage,rot:()=>setRotMode(!ROTMODE)};
+  const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,vil:viewVillage,rot:()=>setRotMode(!ROTMODE),ff:()=>fireflyDusk()};
   let timer=null;
   const stop=()=>{ clearInterval(timer); timer=null; };
   pad.querySelectorAll('button').forEach(b=>{
@@ -853,14 +863,14 @@ function drawWorld(){
   const lv=level(), ft=(S.harvests||0)>=16?2:(S.harvests||0)>=6?1:0, bkey=lv*10+ft;
   if(bkey!==builtLv){ const oldFt=builtLv%10;
     ['barn','silo','mill'].forEach(k=>{ if(buildings[k]){ scene.remove(buildings[k]); buildings[k]=null; } });
-    buildings.barn = place(ft>=1?'Barn':'SmallBarn', ft>=1?5.6:4.6); buildings.barn.position.set(-6.6,0,-7.4); buildings.barn.rotation.y=.3; scene.add(buildings.barn);
+    buildings.barn = place(ft>=1?'Barn':'SmallBarn', ft>=1?5.6:4.6); buildings.barn.userData.big=ft>=1; buildings.barn.position.set(-6.6,0,-7.4); buildings.barn.rotation.y=.3; scene.add(buildings.barn);
     if(builtLv && ft>oldFt) { if(ft===1) toast('🏡 수확을 많이 해서 집이 2층으로 커졌어요!'); }
     builtLv=bkey;
     scene.remove(buildings.label); buildings.label=sprite(`Lv.${lv} 농장`,'rgba(47,42,34,.8)','#fff',220); buildings.label.position.set(-6.6,ft>=1?5.4:4.6,-5.4); scene.add(buildings.label);
   }
   // 하루 시간에 따라 하늘 색
   const h=new Date(now()).getHours();
-  const [sky, hi, si] = h>=6&&h<17 ? [moodNow().sky||SEASONS[seasonNow()].sky,1.6,2.2] : h>=17&&h<20 ? [0xffb27a,1.2,1.4] : [0x1d2b55,.55,.35];
+  const [sky, hi, si] = (typeof dusk==='function'&&dusk()) ? [0x24306a,.6,.4] : h>=6&&h<17 ? [moodNow().sky||SEASONS[seasonNow()].sky,1.6,2.2] : h>=17&&h<20 ? [0xffb27a,1.2,1.4] : [0x1d2b55,.55,.35];
   scene.background=new THREE.Color(sky); scene.fog.color.setHex(sky); hemi.intensity=hi*LK.h; sun.intensity=si*LK.s;
 }
 function syncAnimals(){
@@ -982,17 +992,66 @@ function heroCheer(){ if(!hero||JOB||JOBS.length) return; hero.target=null; hero
 function plotRects(){ const R=[]; if(!S) return R; for(let i=0;i<(S.plotsN||0);i++){ const {x,z}=plotPos(i); R.push([x-PLOT_W/2-.1, x+PLOT_W/2+.1, z-PLOT_D/2-.1, z+PLOT_D/2+.1]); } return R; }
 function segFree(a,b,R){ const L=Math.hypot(b.x-a.x,b.z-a.z), n=Math.max(2,Math.ceil(L/.15));
   for(let k=1;k<n;k++){ const t=k/n, x=a.x+(b.x-a.x)*t, z=a.z+(b.z-a.z)*t; for(const r of R) if(x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]) return false; } return true; }
+/* ---- 길 찾기: 밭·우리·집·우물·나무·소품·마을 건물·개울을 비켜 가요 ---- */
+const NAV={x0:-26, z0:-20, c:.3, W:174, H:154};
+function navObstacles(){
+  const O=[]; const rect=(x0,x1,z0,z1)=>O.push({r:[x0,x1,z0,z1]}), circ=(x,z,r)=>O.push({c:[x,z,r]});
+  plotRects().forEach(r=>rect(r[0]-.12,r[1]+.12,r[2]-.12,r[3]+.12));
+  PENS.forEach((P,p)=>{ if(p<((S&&S.pens)||1)) rect(P.x0-.2,P.x1+.2,P.z0-.2,P.z1+.2); });
+  circ(-6.6,-7.4,(buildings.barn&&buildings.barn.userData.big)?2.7:2.4);      // 집
+  circ(-1.2,-5.4,.95);                                                          // 우물
+  // 개울 (다리만 건널 수 있어요)
+  rect(-27,-8.2,STREAM_Z-1.15,STREAM_Z+1.15); rect(-5.8,27,STREAM_Z-1.15,STREAM_Z+1.15);
+  (SEAS.round||[]).forEach(({g})=>circ(g.position.x,g.position.z,.95));
+  (SEAS.trees||[]).forEach(t=>circ(t.position.x,t.position.z,.8));
+  (SEAS.props||[]).forEach(g=>{ if(g.visible) circ(g.position.x,g.position.z,g.children.length>6?.85:.35); });
+  if(typeof MOODX!=='undefined'){ if(MOODX.sunflower&&MOODX.sunflower.visible) rect(2.6,8.5,-9.4,-8.3); if(MOODX.scarecrow&&MOODX.scarecrow.visible) circ(-11,-3,.6); }
+  const T=MY||S; if(T&&T.vpos) Object.entries(T.vpos).forEach(([k,p])=>{ if(p&&VILLAGE[k]&&+k<=(T.stage||0)) circ(p.x,p.z,VILLAGE[k].s*.5); });
+  return O;
+}
+function navGrid(){
+  const {x0,z0,c,W,H}=NAV, G=new Uint8Array(W*H), O=navObstacles();
+  for(const o of O){
+    if(o.r){ const [a,b,d,e]=o.r; for(let j=Math.max(0,Math.floor((d-z0)/c)); j<=Math.min(H-1,Math.floor((e-z0)/c)); j++) for(let i=Math.max(0,Math.floor((a-x0)/c)); i<=Math.min(W-1,Math.floor((b-x0)/c)); i++) G[j*W+i]=1; }
+    else { const [x,z,r]=o.c; for(let j=Math.max(0,Math.floor((z-r-z0)/c)); j<=Math.min(H-1,Math.floor((z+r-z0)/c)); j++) for(let i=Math.max(0,Math.floor((x-r-x0)/c)); i<=Math.min(W-1,Math.floor((x+r-x0)/c)); i++){
+      const cx=x0+(i+.5)*c, cz=z0+(j+.5)*c; if((cx-x)**2+(cz-z)**2<r*r) G[j*W+i]=1; } } }
+  return G;
+}
+const navCell=(x,z)=>[Math.max(0,Math.min(NAV.W-1,Math.floor((x-NAV.x0)/NAV.c))), Math.max(0,Math.min(NAV.H-1,Math.floor((z-NAV.z0)/NAV.c)))];
+const navPt=(i,j)=>({x:NAV.x0+(i+.5)*NAV.c, z:NAV.z0+(j+.5)*NAV.c});
+function navFreeLine(G,a,b){ const L=Math.hypot(b.x-a.x,b.z-a.z), n=Math.max(2,Math.ceil(L/.12));
+  for(let k=1;k<n;k++){ const t=k/n, [i,j]=navCell(a.x+(b.x-a.x)*t, a.z+(b.z-a.z)*t); if(G[j*NAV.W+i]) return false; } return true; }
+function navNearestFree(G,i,j){ if(!G[j*NAV.W+i]) return [i,j];
+  for(let r=1;r<40;r++){ let best=null, bd=1e9;
+    for(let dj=-r;dj<=r;dj++) for(let di=-r;di<=r;di++){ if(Math.max(Math.abs(di),Math.abs(dj))!==r) continue; const a=i+di, b=j+dj;
+      if(a<0||b<0||a>=NAV.W||b>=NAV.H||G[b*NAV.W+a]) continue; const d=di*di+dj*dj; if(d<bd){ bd=d; best=[a,b]; } }
+    if(best) return best; } return [i,j]; }
+function navPath(a,b,G){
+  G=G||navGrid(); const W=NAV.W, H=NAV.H;
+  const [si,sj]=navNearestFree(G,...navCell(a.x,a.z)), [gi,gj]=navNearestFree(G,...navCell(b.x,b.z));
+  const s0=sj*W+si, g0=gj*W+gi, gs=new Float32Array(W*H).fill(1e9), pr=new Int32Array(W*H).fill(-1), cl=new Uint8Array(W*H);
+  const heap=[], push=(f,k)=>{ heap.push([f,k]); let i=heap.length-1; while(i>0){ const p=(i-1)>>1; if(heap[p][0]<=heap[i][0]) break; [heap[p],heap[i]]=[heap[i],heap[p]]; i=p; } },
+    pop=()=>{ const top=heap[0], last=heap.pop(); if(heap.length){ heap[0]=last; let i=0; for(;;){ const l=2*i+1, r=l+1; let m=i; if(l<heap.length&&heap[l][0]<heap[m][0]) m=l; if(r<heap.length&&heap[r][0]<heap[m][0]) m=r; if(m===i) break; [heap[m],heap[i]]=[heap[i],heap[m]]; i=m; } } return top; };
+  const hh=k=>{ const i=k%W, j=(k/W)|0; return Math.hypot(i-gi,j-gj); };
+  gs[s0]=0; push(hh(s0),s0); let found=false, it=0;
+  while(heap.length && it++<60000){ const [,u]=pop(); if(cl[u]) continue; cl[u]=1; if(u===g0){ found=true; break; }
+    const ui=u%W, uj=(u/W)|0;
+    for(let dj=-1;dj<=1;dj++) for(let di=-1;di<=1;di++){ if(!di&&!dj) continue; const vi=ui+di, vj=uj+dj; if(vi<0||vj<0||vi>=W||vj>=H) continue;
+      const v=vj*W+vi; if(G[v]||cl[v]) continue; if(di&&dj&&(G[uj*W+vi]||G[vj*W+ui])) continue;
+      const ng=gs[u]+(di&&dj?1.414:1); if(ng<gs[v]){ gs[v]=ng; pr[v]=u; push(ng+hh(v),v); } } }
+  if(!found) return null;
+  const cells=[]; for(let k=g0;k!==-1&&k!==s0;k=pr[k]) cells.unshift(navPt(k%W,(k/W)|0));
+  // 줄 당기기: 곧장 갈 수 있으면 중간 점을 건너뛰어요
+  const out=[]; let from=a, k=0;
+  while(k<cells.length){ let far=k; for(let m=cells.length-1;m>k;m--) if(navFreeLine(G,from,cells[m])){ far=m; break; } out.push(cells[far]); from=cells[far]; k=far+1; }
+  out.push({x:b.x,z:b.z}); return out;
+}
 function heroRoute(){
-  if(!hero||!hero.target) return; const R=plotRects(), a={x:hero.o.position.x,z:hero.o.position.z}, b=hero.target;
-  hero.path=[]; if(!R.length || segFree(a,b,R)) return;
-  // 밭 둘레 길(가로·세로 통로)이 만나는 점들
-  const xs=[-5.7,-2.3,1.1,4.5,7.9], zs=[-3.4,-.8,1.8,4.2];   // 밭 사이 길의 가운데
-  const N=[a]; xs.forEach(x=>zs.forEach(z=>N.push({x,z}))); N.push(b);
-  const n=N.length, dist=Array(n).fill(1e9), prev=Array(n).fill(-1), done=Array(n).fill(false); dist[0]=0;
-  for(let it=0;it<n;it++){ let u=-1; for(let k=0;k<n;k++) if(!done[k]&&(u<0||dist[k]<dist[u])) u=k; if(u<0||dist[u]>=1e9) break; done[u]=true; if(u===n-1) break;
-    for(let v=0;v<n;v++){ if(done[v]) continue; const d=Math.hypot(N[u].x-N[v].x,N[u].z-N[v].z); if(dist[u]+d<dist[v] && segFree(N[u],N[v],R)){ dist[v]=dist[u]+d; prev[v]=u; } } }
-  if(prev[n-1]<0) return;   // 길을 못 찾으면 그냥 곧장
-  const P=[]; for(let v=n-1; v>0; v=prev[v]) P.unshift(N[v]);
+  if(!hero||!hero.target) return; const a={x:hero.o.position.x,z:hero.o.position.z}, b=hero.target;
+  hero.path=[]; const G=navGrid();
+  const [ai,aj]=navCell(a.x,a.z), [bi,bj]=navCell(b.x,b.z);
+  if(!G[aj*NAV.W+ai] && !G[bj*NAV.W+bi] && navFreeLine(G,a,b)) return;
+  const P=navPath(a,b,G); if(!P||!P.length) return;   // 길을 못 찾으면 그냥 곧장
   hero.target=P.shift(); hero.path=P;
 }
 
