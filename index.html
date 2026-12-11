@@ -52,6 +52,8 @@ const firebaseConfig = {
   .dpad [data-a=up]{grid-column:2;grid-row:1} .dpad [data-a=left]{grid-column:1;grid-row:2} .dpad [data-a=home]{grid-column:2;grid-row:2;font-size:18px}
   .dpad [data-a=right]{grid-column:3;grid-row:2} .dpad [data-a=down]{grid-column:2;grid-row:3}
   .zcol{display:flex;flex-direction:column;gap:4px}
+  .joy{position:relative;width:112px;height:112px;border-radius:50%;background:rgba(80,190,220,.55);border:3px solid rgba(255,255,255,.75);touch-action:none;flex:none}
+  .joy .knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#f3fbff;box-shadow:0 3px 6px rgba(0,0,0,.25);pointer-events:none}
   .picker{position:fixed;inset:0;background:rgba(30,40,25,.72);display:grid;place-items:center;z-index:60}
   .pbox{background:var(--paper);border-radius:24px;padding:20px 24px;width:min(860px,94vw);max-height:92vh;overflow:auto;text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.25)}
   .pbox h2{margin:0;font-size:32px} .pbox p{color:var(--muted);margin:4px 0 12px}
@@ -561,10 +563,21 @@ function setRotMode(on){ ROTMODE=on; const b=document.querySelector('.navpad .ro
 function resetCam(){ CAMGOAL=Object.assign({},CAM0); closePop(); }
 function buildNavPad(){
   const pad=document.createElement('div'); pad.className='navpad';
-  pad.innerHTML=`<button data-a="home" title="내 농장 처음 화면" style="width:auto;padding:0 14px;font-size:17px">🏡 농장</button>
+  pad.innerHTML=`<div class="joy" title="끌어서 화면 옮기기"><div class="knob"></div></div>
+    <button data-a="home" title="내 농장 처음 화면" style="width:auto;padding:0 14px;font-size:17px">🏡 농장</button>
     <button data-a="vil" title="다리 건너 우리 마을 보기" style="width:auto;padding:0 14px;font-size:17px">🏘️ 마을</button>
     <button data-a="rot" class="rot" title="돌려보기 모드 켜기/끄기" style="width:auto;padding:0 14px;font-size:17px">🔄 돌려보기</button>`;
   $('scene').appendChild(pad);
+  // 조이스틱: 끌면 그 방향으로 화면이 움직여요
+  const joy=pad.querySelector('.joy'), knob=joy.querySelector('.knob'); let jv=null, jid=null;
+  const jset=e=>{ const r=joy.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2, R0=r.width/2-14;
+    let dx=e.clientX-cx, dy=e.clientY-cy; const d=Math.hypot(dx,dy); if(d>R0){ dx*=R0/d; dy*=R0/d; }
+    knob.style.transform=`translate(${dx}px,${dy}px)`; jv={x:dx/R0, y:-dy/R0}; };
+  joy.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); jid=e.pointerId; joy.setPointerCapture(jid); jset(e); });
+  joy.addEventListener('pointermove',e=>{ if(e.pointerId===jid) jset(e); });
+  const jend=e=>{ if(e.pointerId!==jid) return; jid=null; jv=null; knob.style.transform=''; };
+  ['pointerup','pointercancel'].forEach(ev=>joy.addEventListener(ev,jend));
+  (function jloop(){ if(jv) panBy(jv.x*.28, jv.y*.28); requestAnimationFrame(jloop); })();
   const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,vil:viewVillage,rot:()=>setRotMode(!ROTMODE)};
   let timer=null;
   const stop=()=>{ clearInterval(timer); timer=null; };
