@@ -399,7 +399,7 @@ const ROUND_COL={ spring:[[0xffb7cf,0xffd1e1,0xff9ec4],[0xffc4d8,0xffe0ea,0xffad
   winter:[[0xf6f9fc,0xffffff,0xe9f1f8]] };
 function buildRoundTrees(){
   const trunkM=new THREE.MeshStandardMaterial({color:0x7a4e2c, roughness:1, flatShading:true});
-  const spots=[[-13.5,-3.2,1.15],[-4.2,-11.6,1],[1.8,-12.2,1.1],[8.6,-12.4,.95],[17.6,-5.5,1.1],[17.8,3.2,.95],[-13.8,3.6,1],[-9.8,-12.2,.9],[5.6,-11.4,.85]];
+  const spots=[[-21,-2.6,1.15],[-4.2,-11.6,1],[1.8,-12.2,1.1],[8.6,-12.4,.95],[17.6,-5.5,1.1],[17.8,3.2,.95],[-12.4,-6.8,1],[-9.8,-12.2,.9],[5.6,-11.4,.85]];
   SEAS.round=[];
   spots.forEach(([x,z,sc],k)=>{ const g=new THREE.Group(), blobs=[];
     const tr=new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,1.6,7), trunkM); tr.position.y=.8; tr.castShadow=true; g.add(tr);
@@ -477,6 +477,7 @@ function blocked(x,z){
   if(x>-5.8&&x<9.2&&z>-3.4&&z<3.2) return true;          // 밭
   if(PENS.some(p=>x>p.x0-.5&&x<p.x1+.5&&z>p.z0-.5&&z<p.z1+.5)) return true;
   if(Math.abs(x+7)<1.5) return true;                      // 길
+  if(Math.hypot(x-PLAZA.x,z-PLAZA.z)<3.7) return true;    // 우리 반 광장
   if(Math.abs(z-STREAM_Z)<1.5) return true;               // 계곡
   if(x>-10&&x<-3&&z>-10&&z<-4.3) return true;             // 집
   if(x>-2.6&&x<.2&&z>-6.8&&z<-4) return true;             // 우물
@@ -652,8 +653,79 @@ function moodUpdate(t,dt){
       ff.geometry.attributes.position.needsUpdate=true; ff.children[0].material.opacity=.55+.4*Math.sin(t*3); } }
   const L=MOODX.lights; if(L&&L.visible) L.userData.mats.forEach((m,k)=>m.emissiveIntensity=.6+1.2*(Math.sin(t*2.2+k*1.3)>0?1:0));
 }
+/* ================= 🌳 우리 반 광장 (3D) ================= */
+const PLAZA={x:-16.8, z:.2, spot:{x:-15.5, z:1.55}};
+function buildPlaza(){
+  const g=new THREE.Group(); g.position.set(PLAZA.x,0,PLAZA.z); scene.add(g); PLAZA.g=g;
+  const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.9},o||{}));
+  // 둥근 돌 광장
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(3.3,3.4,.08,48),M(0xe6dccb)); disc.position.y=.04; disc.receiveShadow=true; g.add(disc);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(3.32,.09,6,60),M(0xc9bba4)); rim.rotation.x=Math.PI/2; rim.position.y=.08; g.add(rim);
+  const tile=new THREE.BoxGeometry(.52,.03,.34), tm=new THREE.MeshStandardMaterial({color:0xffffff, roughness:.9});
+  const rings=[[1.55,16],[2.15,22],[2.75,28]], N=rings.reduce((a,r)=>a+r[1],0), T=new THREE.InstancedMesh(tile,tm,N), O=new THREE.Object3D(); let n=0;
+  rings.forEach(([r,c])=>{ for(let k=0;k<c;k++){ const a=k/c*Math.PI*2; O.position.set(Math.cos(a)*r,.095,Math.sin(a)*r); O.rotation.set(0,-a+Math.PI/2,0); O.updateMatrix(); T.setMatrixAt(n,O.matrix);
+    const v=.86+Math.random()*.12; T.setColorAt(n,new THREE.Color(v,v*.97,v*.9)); n++; } });
+  T.receiveShadow=true; g.add(T);
+  // 가운데 화단
+  const pl=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.12,.38,28),M(0xb9b2a6)); pl.position.y=.19; pl.castShadow=true; pl.receiveShadow=true; g.add(pl);
+  const soil=new THREE.Mesh(new THREE.CylinderGeometry(.92,.92,.05,28),M(0x7a5a3a)); soil.position.y=.39; g.add(soil);
+  PLAZA.tree=new THREE.Group(); PLAZA.tree.position.y=.4; g.add(PLAZA.tree);
+  // 벤치·가로등·화분
+  const wood=M(0xb07a45), iron=M(0x3d4a52,{roughness:.6,metalness:.3});
+  const put=(o,x,z,ry)=>{ o.position.set(PLAZA.x+x,0,PLAZA.z+z); o.rotation.y=ry; o.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } }); scene.add(o); (SEAS.props=SEAS.props||[]).push(o); return o; };
+  const bench=()=>{ const b=new THREE.Group();
+    for(let k=0;k<3;k++){ const p=new THREE.Mesh(new THREE.BoxGeometry(1.4,.07,.16),wood); p.position.set(0,.46,-.18+k*.18); b.add(p); }
+    for(let k=0;k<2;k++){ const p=new THREE.Mesh(new THREE.BoxGeometry(1.4,.13,.06),wood); p.position.set(0,.72+k*.2,-.3); p.rotation.x=-.12; b.add(p); }
+    [-.58,.58].forEach(x=>{ const l=new THREE.Mesh(new THREE.BoxGeometry(.08,.46,.5),iron); l.position.set(x,.23,-.05); b.add(l); const k=new THREE.Mesh(new THREE.BoxGeometry(.08,.5,.06),iron); k.position.set(x,.75,-.31); b.add(k); });
+    for(let k=0;k<5;k++) b.add(new THREE.Object3D()); return b; };     // (길 찾기에서 큰 소품으로 보이게)
+  put(bench(),-2.35,-1.5,Math.atan2(2.35,1.5)); put(bench(),2.35,-1.5,Math.atan2(-2.35,1.5)); put(bench(),-2.55,1.35,Math.atan2(2.55,-1.35));
+  [[-3.05,-.2],[3.05,-.2]].forEach(([x,z])=>{ const L=new THREE.Group();
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,1.9,8),iron); p.position.y=.95; L.add(p);
+    const cap=new THREE.Mesh(new THREE.ConeGeometry(.2,.16,4),iron); cap.position.y=2.2; cap.rotation.y=Math.PI/4; L.add(cap);
+    const gl=new THREE.Mesh(new THREE.BoxGeometry(.22,.26,.22),new THREE.MeshStandardMaterial({color:0xfff2c4,emissive:0xffc766,emissiveIntensity:.25})); gl.position.y=2.0; L.add(gl);
+    put(L,x,z,0); (SEAS.lamps=SEAS.lamps||[]).push(gl.material); });
+  [[-.7,2.3,0xff8fb1],[-1.0,-2.0,0xc9a7ff],[1.25,-1.85,0xffd23f]].forEach(([x,z,c])=>{ const P=new THREE.Group();
+    const pot=new THREE.Mesh(new THREE.CylinderGeometry(.24,.17,.3,12),M(0xd9774a)); pot.position.y=.15; P.add(pot);
+    [[-.08,.05],[.09,.03],[0,-.09]].forEach(([fx,fz])=>{ const f=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),M(c)); f.position.set(fx,.38,fz); P.add(f); });
+    P.position.set(PLAZA.x+x,0,PLAZA.z+z); P.traverse(m=>{ if(m.isMesh) m.castShadow=true; }); scene.add(P); });
+  // 알록달록 깃발 줄
+  const flagCols=[0xff6b6b,0xffd23f,0x5cc6ff,0x7bd36a,0xff9ecb,0xc9a7ff];
+  [[-3.3,-2.4,3.3,-2.4]].forEach(([x0,z0,x1,z1])=>{
+    [x0,x1].forEach(x=>{ const p=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,3.2,8),wood); p.position.set(x,1.6,z0); p.castShadow=true; g.add(p); });
+    const pts=[]; for(let k=0;k<=20;k++){ const t=k/20, x=x0+(x1-x0)*t, y=3.05-Math.sin(t*Math.PI)*.7; pts.push(new THREE.Vector3(x,y,z0));
+      if(k>0&&k<20){ const tri=new THREE.Shape(); tri.moveTo(-.13,0); tri.lineTo(.13,0); tri.lineTo(0,-.32); const fl=new THREE.Mesh(new THREE.ShapeGeometry(tri),new THREE.MeshStandardMaterial({color:flagCols[k%6],side:THREE.DoubleSide,roughness:.8})); fl.position.set(x,y,z0); g.add(fl); } }
+    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x6b5a44}))); });
+  PLAZA.key=''; plazaUpdate();
+}
+function plazaStage(){ const sum=treeSum(), goal=TREE.goal||30, pct=Math.min(1,sum/goal); return sum>=goal?4:pct>=.66?3:pct>=.33?2:pct>0?1:0; }
+function plazaUpdate(){
+  if(!PLAZA.tree) return; const sea=seasonNow(), st=plazaStage(), sum=treeSum(), goal=TREE.goal||30;
+  const key=sea+st; const grew=PLAZA.key&&PLAZA.key!==key&&PLAZA.key.slice(0,-1)===sea;
+  if(key!==PLAZA.key){ PLAZA.key=key; const T=PLAZA.tree; while(T.children.length) T.remove(T.children[0]);
+    const M=c=>new THREE.MeshStandardMaterial({color:c, roughness:1});
+    if(st===0){ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.5,6),M(0x6b8f3a)); stem.position.y=.25; T.add(stem);
+      [[-1,.5],[1,.45]].forEach(([d,y])=>{ const l=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),M(0x7cc35d)); l.scale.set(1.5,.35,.8); l.position.set(d*.17,y,0); l.rotation.z=d*.4; T.add(l); }); }
+    else { const k=[0,.45,.65,.85,1][st], pal=(ROUND_COL[sea]||ROUND_COL.summer)[0];
+      const tr=new THREE.Mesh(new THREE.CylinderGeometry(.2,.32,2.4,8),M(0x8a5a30)); tr.position.y=1.2; tr.castShadow=true;
+      const top=new THREE.Group(); top.position.y=2.0;
+      [[0,1.3,0,1.35],[.95,.85,.2,1.0],[-.9,.9,-.1,1.02],[.15,1.0,.9,.95],[-.2,.95,-.9,.92],[.05,2.05,0,.85],[.75,1.65,-.5,.72],[-.7,1.7,.5,.72],[.9,1.25,.8,.6],[-.95,1.2,-.75,.6]].forEach(([x,y,z,r],j)=>{
+        const b=new THREE.Mesh(new THREE.IcosahedronGeometry(r,3),new THREE.MeshStandardMaterial({color:pal[j%pal.length], roughness:1,
+          emissive:sea==='spring'?0xff9ec4:sea==='winter'?0xdfefff:0, emissiveIntensity:sea==='spring'?.12:sea==='winter'?.18:0}));
+        b.position.set(x,y,z); b.castShadow=true; top.add(b); });
+      if(st===4) [[.9,.9,.75],[-.85,1.3,.7],[.2,1.9,.85],[1.1,1.5,-.2],[-1.0,.8,-.4],[.4,.6,1.0],[-.3,1.6,-.95],[.8,2.3,.3]].forEach(([x,y,z])=>{
+        const a=new THREE.Mesh(new THREE.SphereGeometry(.17,12,10),new THREE.MeshStandardMaterial({color:0xff3b3b, roughness:.4, emissive:0x400000})); a.position.set(x,y,z); top.add(a); });
+      const tg=new THREE.Group(); tg.add(tr,top); tg.scale.setScalar(k); T.add(tg); }
+    if(grew){ T.scale.setScalar(.6); PLAZA.pop=0; fxAtPos({x:PLAZA.x,z:PLAZA.z},'🌳'); toast(st===4?'🍎 우리 반 나무에 열매가 주렁주렁 열렸어요!':'🌳 우리 반 나무가 쑥 자랐어요!'); } }
+  const txt=`🌳 우리 반 나무 💧${sum}/${goal}`;
+  if(PLAZA.lt!==txt){ PLAZA.lt=txt; if(PLAZA.label) scene.remove(PLAZA.label); PLAZA.label=sprite(txt,'rgba(47,42,34,.8)','#fff',360);
+    PLAZA.label.position.set(PLAZA.x,[1.6,2.6,3.8,4.9,5.6][st]+.4,PLAZA.z); scene.add(PLAZA.label); }
+}
+function plazaAnim(dt){ const T=PLAZA.tree; if(!T) return; if(PLAZA.pop!=null){ PLAZA.pop+=dt; const t=Math.min(1,PLAZA.pop/.6); T.scale.setScalar(.6+.4*(1-Math.pow(1-t,3))+Math.sin(t*Math.PI)*.12); if(t>=1){ T.scale.setScalar(1); PLAZA.pop=null; } } }
+function plazaHit(e){ if(!PLAZA.g) return false; const r=R.domElement.getBoundingClientRect(), p=new THREE.Vector3(PLAZA.x,1.4,PLAZA.z); p.project(cam);
+  return Math.hypot((p.x+1)/2*r.width-(e.clientX-r.left), (1-p.y)/2*r.height-(e.clientY-r.top)) < 80; }
+function viewPlaza(){ CAMGOAL={tx:PLAZA.x+.8, tz:PLAZA.z+1, zoom:.8}; }
 function buildSeasonDecor(){
-  buildRoundTrees(); buildStream(); buildMeadow(); buildProps(); buildCritters(); buildMoodDecor();
+  buildRoundTrees(); buildStream(); buildMeadow(); buildProps(); buildPlaza(); buildCritters(); buildMoodDecor();
   // 봄·여름: 꽃과 풀
   const fl=new THREE.Group(); const spots=[[-10,3.6],[-9,-3],[-3.5,-9.5],[1,-9.2],[7,3.8],[16.5,4.5],[11,-9.6],[-12,-8],[3,-10],[-6,-11],[16.8,-2],[-11.5,2]];
   spots.forEach(([x,z],k)=>{ const n=['Flower_1','Flower_2','Grass_1','Grass_2'][k%4]; if(!LIB[n]) return; const o=place(n, n.startsWith('Flower')?.9:.8); o.position.set(x,0,z); o.rotation.y=k; fl.add(o); });
@@ -687,7 +759,7 @@ function applySeason(){
   SEAS.decor.winter.visible = id==='winter';
   SEAS.decor.winter.children.forEach(c=>{ if(c.userData.snowman) c.visible=!MD.noSnowman; });
   Object.entries(MOODX).forEach(([k,o])=>{ o.visible=(MD.show||[]).includes(k); });
-  paintRoundTrees(id); paintStream(id); paintPool(); paintMeadow(id);
+  paintRoundTrees(id); paintStream(id); paintPool(); paintMeadow(id); plazaUpdate();
   SEAS.trees.forEach(t=>t.traverse(m=>{ if(!m.isMesh) return; const c0=m.userData.c0, k=m.userData.k, M=m.material;
     M.color.copy(c0); M.emissive.setHex(0); M.emissiveIntensity=1;
     if(id==='summer') M.color.multiply(new THREE.Color(.92,1.05,.9));
@@ -710,7 +782,7 @@ function seasonUpdate(dt,t){
       if(rn){ toast('🌧️ 소나기가 내려요!'); } drawWorld(); }
     if(rn&&!dusk()){ scene.background.lerp(new THREE.Color(0x8aa3b8), .05); scene.fog.color.copy(scene.background); hemi.intensity=Math.max(1.1,hemi.intensity-.01); sun.intensity=Math.max(1.2,sun.intensity-.02); } }
   else wasRain=null;
-  streamUpdate(dt); critterUpdate(dt,t); moodUpdate(t,dt);
+  streamUpdate(dt); critterUpdate(dt,t); moodUpdate(t,dt); plazaAnim(dt);
   const P=SEAS.pts; if(!P) return; const a=P.geometry.attributes.position.array, {ph,speed}=P.userData;
   for(let k=0;k<ph.length;k++){ a[k*3+1]-=speed*dt*(.7+(k%5)*.12); a[k*3]+=Math.sin(t*1.3+ph[k])*dt*.5; a[k*3+2]+=Math.cos(t*.9+ph[k])*dt*.3;
     if(a[k*3+1]<0){ a[k*3+1]=14+Math.random()*2; a[k*3]=CAMV.tx+Math.random()*44-22; a[k*3+2]=CAMV.tz+Math.random()*34-22; } }
@@ -751,7 +823,7 @@ function initWorld(){
   window.__fenceAt=fenceAt;
   // 우물, 나무, 풀, 꽃
   const well=place('Well', 2); well.position.set(-1.2,0,-5.4); scene.add(well);
-  [['Apple_4',-13,-13,4.6],['Orange_4',-3.5,-13.5,4.4],['Apple_4',5.5,-13,4.2],['Orange_4',14,-12,4.6],['Apple_4',18,-1,3.8],['Orange_4',-13,0,4]]
+  [['Apple_4',-13,-13,4.6],['Orange_4',-3.5,-13.5,4.4],['Apple_4',5.5,-13,4.2],['Orange_4',14,-12,4.6],['Apple_4',18,-1,3.8],['Orange_4',-20.5,-6.5,4]]
     .forEach(([n,x,z,s])=>{ const t=place(n,s); t.position.set(x,0,z); t.rotation.y=Math.random()*6; scene.add(t); SEAS.trees.push(t); });
   buildSeasonDecor(); applySeason();
   // 이름표
@@ -787,6 +859,7 @@ function buildNavPad(){
   pad.innerHTML=`<div class="joy" title="끌어서 화면 옮기기"><div class="knob"></div></div>
     <button data-a="home" title="내 농장 처음 화면" style="width:auto;padding:0 14px;font-size:17px">🏡 농장</button>
     <button data-a="vil" title="다리 건너 우리 마을 보기" style="width:auto;padding:0 14px;font-size:17px">🏘️ 마을</button>
+    <button data-a="plz" title="우리 반 광장 나무 보기" style="width:auto;padding:0 14px;font-size:17px">🌳 광장</button>
     <button data-a="rot" class="rot" title="돌려보기 모드 켜기/끄기" style="width:auto;padding:0 14px;font-size:17px">🔄 돌려보기</button>
     <button data-a="ff" class="ffb" title="해가 지고 반딧불이가 날아올라요" style="width:auto;padding:0 14px;font-size:17px;background:#2f3f7a;color:#fff6b0;display:none">✨ 반딧불이 저녁</button>`;
   $('scene').appendChild(pad);
@@ -800,11 +873,11 @@ function buildNavPad(){
   const jend=e=>{ if(e.pointerId!==jid) return; jid=null; jv=null; knob.style.transform=''; };
   ['pointerup','pointercancel'].forEach(ev=>joy.addEventListener(ev,jend));
   (function jloop(){ if(jv) panBy(jv.x*.28, jv.y*.28); requestAnimationFrame(jloop); })();
-  const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,vil:viewVillage,rot:()=>setRotMode(!ROTMODE),ff:()=>fireflyDusk()};
+  const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,vil:viewVillage,plz:()=>{ viewPlaza(); closePop&&closePop(); },rot:()=>setRotMode(!ROTMODE),ff:()=>fireflyDusk()};
   let timer=null;
   const stop=()=>{ clearInterval(timer); timer=null; };
   pad.querySelectorAll('button').forEach(b=>{
-    b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const f=act[b.dataset.a]; f(); if(b.dataset.a!=='home'&&b.dataset.a!=='rot'&&b.dataset.a!=='vil'){ stop(); timer=setInterval(f,30); } });
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const f=act[b.dataset.a]; f(); if(b.dataset.a!=='home'&&b.dataset.a!=='rot'&&b.dataset.a!=='vil'&&b.dataset.a!=='plz'&&b.dataset.a!=='ff'){ stop(); timer=setInterval(f,30); } });
     ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
   });
 }
@@ -833,6 +906,7 @@ function pick(e){
 function onPick(e){
   if(BUILD){ buildPick(e); return; }
   if(poolHit(e)){ playPool(); return; }
+  if(plazaHit(e)){ treeWater(); return; }
   { const k=pickAnimal(e); if(k!==null){ selPlot=null; drawWorld(); return openAnimal(k); } }
   const i=pick(e); if(i===null){ closePop(); selPlot=null; drawWorld(); return; }
   if(i===S.plotsN){ selPlot=null; drawWorld(); openPopBuy(); return; }
@@ -1012,6 +1086,7 @@ function navObstacles(){
   PENS.forEach((P,p)=>{ if(p<((S&&S.pens)||1)) rect(P.x0-.2,P.x1+.2,P.z0-.2,P.z1+.2); });
   circ(-6.6,-7.4,(buildings.barn&&buildings.barn.userData.big)?2.7:2.4);      // 집
   circ(-1.2,-5.4,.95);                                                          // 우물
+  circ(PLAZA.x,PLAZA.z,1.2);                                                    // 광장 화단
   // 개울 (다리만 건널 수 있어요)
   rect(-27,-8.2,STREAM_Z-1.15,STREAM_Z+1.15); rect(-5.8,27,STREAM_Z-1.15,STREAM_Z+1.15);
   (SEAS.round||[]).forEach(({g})=>circ(g.position.x,g.position.z,.95));
@@ -1959,7 +2034,7 @@ function sendDrop(n){ return db.ref(`farmClasses/${CODE}/tree/drops/${NUM}`).set
 
 const likeN=n=>Object.keys(LIKES[n]||{}).length;
 const treeSum=()=>Object.values(TREE.drops||{}).reduce((a,b)=>a+(+b||0),0);
-function socialDraw(){ if(tab==='f' && S) drawFriends(); if(VISIT) drawVisitBar(); }
+function socialDraw(){ try{ plazaUpdate(); }catch(e){} if(tab==='f' && S) drawFriends(); if(VISIT) drawVisitBar(); }
 function resetFarmObjs(){
   JOBS.length=0; JOB=null; if(hero){ hero.target=null; hero.busy=0; }
   animals.splice(0).forEach(a=>{ scene.remove(a.o); if(a.mark) scene.remove(a.mark); });
@@ -2036,6 +2111,15 @@ function treeWater(){
   if(!canAct()){ toast('🔒 농장 문이 열렸을 때 물을 줄 수 있어요'); return; }
   if(treeSum()>=TREE.goal) return;
   if(S.water<1){ toast('💧 물이 없어요. 쉬운 문제를 풀어 물을 모아요!'); return; }
+  if(hero && !(typeof VIEWER!=='undefined'&&VIEWER)){
+    if((JOB&&JOB.i==='tree')||JOBS.some(j=>j.i==='tree')) return;
+    viewPlaza(); toast('🚶 광장 나무에 물을 주러 가요');
+    JOBS.push({i:'tree', pos:PLAZA.spot, face:Math.atan2(PLAZA.x-PLAZA.spot.x, PLAZA.z-PLAZA.spot.z), anim:'interact-right', walk:5, at:.6, dur:1.3, fn:()=>{ fxAtPos({x:PLAZA.x,z:PLAZA.z},'💧'); treeWaterNow(); }});
+    return; }
+  treeWaterNow();
+}
+function treeWaterNow(){
+  if(treeSum()>=TREE.goal||S.water<1) return;
   const mine=(+TREE.drops[NUM]||0)+1;
   S.water--; save(); drawTop(); bump('rWater');
   sendDrop(mine).then(()=>toast('🌳 우리 반 나무에 물을 줬어요! 고마워요')).catch(()=>{ S.water++; save(); drawTop(); toast('⚠️ 물을 주지 못했어요'); });
@@ -2107,7 +2191,7 @@ function drawFriends(){
   $('body').innerHTML=`
     <div class="h">🌳 우리 반 광장 나무 <small style="color:var(--muted);font-family:inherit">${TREE.round}번째 나무</small></div>
     <div class="tree"><div class="art">${plazaArt(pct,done)}</div>
-      <b>${done?'다 자랐어요! 열매가 주렁주렁 🎉':'다 같이 물을 모아 나무를 키워요'}</b>
+      <b>${done?'다 자랐어요! 열매가 주렁주렁 🎉':'다 같이 물을 모아 나무를 키워요'}</b><div style="color:var(--muted);font-size:13px">농장 왼쪽 광장에 있는 나무를 눌러도 물을 줄 수 있어요</div>
       <div class="bar"><span style="width:${Math.round(pct*100)}%"></span></div>
       <div style="color:var(--muted)">💧 ${sum} / ${goal}통${VIEWER?'':` · 내가 준 물 ${mine}통`}${done?' · 물을 준 친구는 황금 씨앗을 받아요':''}</div>
       <div class="row">${VIEWER?'':act}</div></div>
