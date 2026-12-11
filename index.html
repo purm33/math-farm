@@ -627,13 +627,15 @@ function buildMoodDecor(){
 let DUSK=0, duskOn=false;
 const dusk=()=>Date.now()<DUSK;
 const ffSeason=()=>SEAS.cur==='summer'&&SEAS.sub===2;
-function fireflyDusk(){ if(!ffSeason()) return; if(dusk()){ toast('✨ 반딧불이가 날고 있어요!'); return; }
-  DUSK=Date.now()+30000; duskOn=true; toast('🌙 해가 지고 반딧불이가 날아올라요! (30초)'); }
+const lightSeason=()=>SEAS.cur==='winter'&&SEAS.sub>=1;
+const duskSeason=()=>ffSeason()||lightSeason();
+function fireflyDusk(){ if(!duskSeason()) return; const ff=ffSeason(); if(dusk()){ toast(ff?'✨ 반딧불이가 날고 있어요!':'🎄 전구가 반짝이고 있어요!'); return; }
+  DUSK=Date.now()+30000; duskOn=true; toast(ff?'🌙 해가 지고 반딧불이가 날아올라요! (30초)':'🌙 밤이 되고 반짝이 전구가 켜졌어요! (30초)'); }
 function moodUpdate(t,dt){
-  const fb=document.querySelector('.navpad .ffb'); if(fb){ const want=ffSeason()?'':'none'; if(fb.style.display!==want) fb.style.display=want; }
+  const fb=document.querySelector('.navpad .ffb'); if(fb){ const want=duskSeason()?'':'none', lab=ffSeason()?'✨ 반딧불이 저녁':'🎄 반짝이 밤'; if(fb.style.display!==want) fb.style.display=want; if(want===''&&fb.textContent!==lab) fb.textContent=lab; }
   if(dusk()){ const q=Math.min(1,(dt||.016)*1.2); scene.background.lerp(new THREE.Color(0x24306a),q); scene.fog.color.copy(scene.background);
-    hemi.intensity+=(.45*LK.h-hemi.intensity)*q; sun.intensity+=(.25*LK.s-sun.intensity)*q; }
-  else if(duskOn){ duskOn=false; drawWorld(); }
+    hemi.intensity+=(.45*LK.h-hemi.intensity)*q; sun.intensity+=(.25*LK.s-sun.intensity)*q; R.toneMappingExposure+=((SEAS.cur==='winter'?.5:.7)-R.toneMappingExposure)*q; }
+  else if(duskOn){ duskOn=false; R.toneMappingExposure=.92; drawWorld(); }
   const rb=MOODX.rainbow; if(rb) rb.visible=SEAS.cur==='summer'&&SEAS.sub===1&&!raining();
   const ff=MOODX.firefly; if(ff){ const h=new Date(now()).getHours(); ff.visible=ffSeason()&&(h>=17||h<6||dusk());
     if(ff.visible){ const a=ff.geometry.attributes.position.array, b=ff.userData.base; for(let k=0;k<a.length;k+=3){ a[k]=b[k]+Math.sin(t*.7+k)*.5; a[k+1]=b[k+1]+Math.sin(t*1.1+k*.3)*.25; a[k+2]=b[k+2]+Math.cos(t*.6+k)*.5; }
