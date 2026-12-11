@@ -48,6 +48,8 @@ const firebaseConfig = {
   .navpad button{width:46px;height:46px;padding:0;border-radius:12px;background:rgba(255,250,240,.92);color:var(--ink);font-size:20px;box-shadow:0 3px 0 rgba(0,0,0,.25);touch-action:none}
   .navpad button:active{background:#ffe38a}
   .navpad .rot.on{background:#ffd23f}
+  .navpad .walk.on{background:#7fd36b;color:#fff}
+  .navpad .walk.lock{opacity:.75}
   .dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:4px}
   .dpad [data-a=up]{grid-column:2;grid-row:1} .dpad [data-a=left]{grid-column:1;grid-row:2} .dpad [data-a=home]{grid-column:2;grid-row:2;font-size:18px}
   .dpad [data-a=right]{grid-column:3;grid-row:2} .dpad [data-a=down]{grid-column:2;grid-row:3}
@@ -853,13 +855,58 @@ function zoomBy(f){ CAMV.zoom*=f; applyCam(); closePop(); }
 function turnBy(a){ CAMV.yaw+=a; applyCam(); closePop(); }
 function tiltBy(a){ CAMV.tilt+=a; applyCam(); closePop(); }
 function setRotMode(on){ ROTMODE=on; const b=document.querySelector('.navpad .rot'); if(b) b.classList.toggle('on',on); toast(on?'🔄 돌려보기: 화면을 끌면 보는 각도가 바뀌어요':'✋ 옮겨보기: 화면을 끌면 농장이 움직여요'); }
-function resetCam(){ CAMGOAL=Object.assign({},CAM0); closePop(); }
+function resetCam(){ if(WALK) setWalk(false); CAMGOAL=Object.assign({},CAM0); closePop(); }
+/* ---------- 🚶 농장 산책: 이 단원 마스터를 하면 캐릭터를 직접 움직여 돌아다닐 수 있어요 ---------- */
+let WALK=false, WALKG=null, WALKG_T=0; const KEYS=new Set(); let JOYV=null;
+function walkOpen(){ return !!(S && !VIEWER && !VISIT && (isPV() || (S.master||{})[S.stage||0])); }   // 선생님 미리보기에서는 바로 해 볼 수 있어요
+function walkBtnSync(){ const b=document.querySelector('.navpad .walk'); if(!b) return; const op=walkOpen();
+  b.classList.toggle('on',WALK); b.classList.toggle('lock',!op); const t=op?(WALK?'🚶 산책 끝':'🚶 산책'):'🔒 산책'; if(b.textContent!==t) b.textContent=t; }
+function setWalk(on){
+  if(on){
+    if(!walkOpen()){ toast(`🔒 이 단원 문제를 ${UNIT_GOAL}개 맞혀 🏅 단원 마스터가 되면 농장 산책이 열려요 (지금 ${Math.min(S&&S.unitRight||0,UNIT_GOAL)}/${UNIT_GOAL})`); return; }
+    if(!hero){ toast('🧑‍🌾 먼저 캐릭터를 골라요'); return; }
+    if(BUILD) closeBuild(); closePop(); WALK=true; WALKG=null; CAMGOAL=null; if(ROTMODE) setRotMode(false);
+    if(!JOB){ hero.target=null; hero.path=null; hero.then=null; hero.busy=0; heroPlay('idle'); }
+    toast('🚶 농장 산책! 조이스틱이나 방향키(WASD)로 움직여요. 화면을 끌면 보는 방향이 돌아가요');
+  } else { WALK=false; KEYS.clear(); if(hero && !JOB && !hero.target) heroPlay('idle'); }
+  walkBtnSync();
+}
+addEventListener('keydown',e=>{ if(!WALK) return; const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA')) return;
+  const k=e.key.toLowerCase(); if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k)){ KEYS.add(k); e.preventDefault(); } });
+addEventListener('keyup',e=>KEYS.delete(e.key.toLowerCase()));
+addEventListener('blur',()=>KEYS.clear());
+let WALKSYNC=0;
+function walkUpdate(dt){
+  if((WALKSYNC-=dt)<=0){ WALKSYNC=.5; walkBtnSync(); }
+  if(!WALK) return;
+  if(!walkOpen()||!hero){ setWalk(false); return; }
+  if(JOB||JOBS.length) return;                      // 밭일하러 가는 중에는 잠깐 쉬어요
+  let r=0,f=0; if(JOYV){ r=JOYV.x; f=JOYV.y; }
+  if(KEYS.has('arrowup')||KEYS.has('w')) f+=1; if(KEYS.has('arrowdown')||KEYS.has('s')) f-=1;
+  if(KEYS.has('arrowright')||KEYS.has('d')) r+=1; if(KEYS.has('arrowleft')||KEYS.has('a')) r-=1;
+  const m=Math.hypot(r,f), p=hero.o.position;
+  if(m>.15){
+    if(m>1){ r/=m; f/=m; }
+    const c=Math.cos(CAMV.yaw), sn=Math.sin(CAMV.yaw), dx=r*c-f*sn, dz=-r*sn-f*c, sp=3.2*Math.min(1,m)*dt;
+    if((WALKG_T-=dt)<=0||!WALKG){ WALKG=navGrid(); WALKG_T=1; }
+    const free=(x,z)=>{ if(x<-18||x>18||z<-16||z>18) return false; const [i,j]=navCell(x,z); return !WALKG[j*NAV.W+i]; };
+    const [ci,cj]=navCell(p.x,p.z), stuck=!!WALKG[cj*NAV.W+ci];   // 막힌 곳에 서 있으면 빠져나올 수 있게
+    const nx=p.x+dx*sp, nz=p.z+dz*sp;
+    if(stuck||free(nx,nz)){ p.x=nx; p.z=nz; } else if(free(nx,p.z)){ p.x=nx; } else if(free(p.x,nz)){ p.z=nz; }
+    p.y=(Math.abs(p.x+7)<1.25 && Math.abs(p.z-STREAM_Z)<1.5)?.3:0;
+    const ry=Math.atan2(dx,dz); hero.o.rotation.y += (((ry-hero.o.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI)*.25;
+    heroPlay('walk');
+  } else if(hero.cur==='walk' && !hero.target) heroPlay('idle');
+  // 카메라가 캐릭터를 따라가요
+  const a=Math.min(1,dt*4); CAMV.tx+=(p.x-CAMV.tx)*a; CAMV.tz+=(p.z-CAMV.tz)*a; applyCam();
+}
 function buildNavPad(){
   const pad=document.createElement('div'); pad.className='navpad';
   pad.innerHTML=`<div class="joy" title="끌어서 화면 옮기기"><div class="knob"></div></div>
     <button data-a="home" title="내 농장 처음 화면" style="width:auto;padding:0 14px;font-size:17px">🏡 농장</button>
     <button data-a="vil" title="다리 건너 우리 마을 보기" style="width:auto;padding:0 14px;font-size:17px">🏘️ 마을</button>
     <button data-a="plz" title="우리 반 광장 나무 보기" style="width:auto;padding:0 14px;font-size:17px">🌳 광장</button>
+    <button data-a="walk" class="walk lock" title="단원 마스터를 하면 캐릭터를 직접 움직여 농장을 돌아다녀요" style="width:auto;padding:0 14px;font-size:17px">🔒 산책</button>
     <button data-a="rot" class="rot" title="돌려보기 모드 켜기/끄기" style="width:auto;padding:0 14px;font-size:17px">🔄 돌려보기</button>
     <button data-a="ff" class="ffb" title="해가 지고 반딧불이가 날아올라요" style="width:auto;padding:0 14px;font-size:17px;background:#2f3f7a;color:#fff6b0;display:none">✨ 반딧불이 저녁</button>`;
   $('scene').appendChild(pad);
@@ -872,12 +919,12 @@ function buildNavPad(){
   joy.addEventListener('pointermove',e=>{ if(e.pointerId===jid) jset(e); });
   const jend=e=>{ if(e.pointerId!==jid) return; jid=null; jv=null; knob.style.transform=''; };
   ['pointerup','pointercancel'].forEach(ev=>joy.addEventListener(ev,jend));
-  (function jloop(){ if(jv) panBy(jv.x*.28, jv.y*.28); requestAnimationFrame(jloop); })();
-  const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,vil:viewVillage,plz:()=>{ viewPlaza(); closePop&&closePop(); },rot:()=>setRotMode(!ROTMODE),ff:()=>fireflyDusk()};
+  (function jloop(){ JOYV=WALK?jv:null; if(jv&&!WALK) panBy(jv.x*.28, jv.y*.28); requestAnimationFrame(jloop); })();
+  const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,vil:()=>{ if(WALK) setWalk(false); viewVillage(); },plz:()=>{ if(WALK) setWalk(false); viewPlaza(); closePop&&closePop(); },rot:()=>setRotMode(!ROTMODE),walk:()=>setWalk(!WALK),ff:()=>fireflyDusk()};
   let timer=null;
   const stop=()=>{ clearInterval(timer); timer=null; };
   pad.querySelectorAll('button').forEach(b=>{
-    b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const f=act[b.dataset.a]; f(); if(b.dataset.a!=='home'&&b.dataset.a!=='rot'&&b.dataset.a!=='vil'&&b.dataset.a!=='plz'&&b.dataset.a!=='ff'){ stop(); timer=setInterval(f,30); } });
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const f=act[b.dataset.a]; f(); if(b.dataset.a!=='home'&&b.dataset.a!=='rot'&&b.dataset.a!=='walk'&&b.dataset.a!=='vil'&&b.dataset.a!=='plz'&&b.dataset.a!=='ff'){ stop(); timer=setInterval(f,30); } });
     ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
   });
 }
@@ -889,7 +936,7 @@ function onMove(e){
   if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); if(pinch0){ zoomBy(pinch0/d); } pinch0=d; return; }
   if(downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>8) dragMoved=true;
   if(dragMoved){ const k=.028*CAMV.zoom; R.domElement.style.cursor='grabbing';
-    if(e.buttons===2 || e.buttons===4 || ROTMODE || e.shiftKey){ turnBy((e.clientX-prev.x)*-.006); tiltBy((e.clientY-prev.y)*.005); } else panBy(-(e.clientX-prev.x)*k, (e.clientY-prev.y)*k*1.2); }
+    if(e.buttons===2 || e.buttons===4 || ROTMODE || WALK || e.shiftKey){ turnBy((e.clientX-prev.x)*-.006); tiltBy((e.clientY-prev.y)*.005); } else panBy(-(e.clientX-prev.x)*k, (e.clientY-prev.y)*k*1.2); }
 }
 function onUp(e){ const was=ptrs.has(e.pointerId); ptrs.delete(e.pointerId); if(ptrs.size<2) pinch0=0; if(was && ptrs.size===0 && !dragMoved) onPick(e); }
 function resize(){ const h=$('scene'); const w=h.clientWidth, ht=h.clientHeight; R.setSize(w,ht); cam.aspect=w/ht;
@@ -1183,7 +1230,7 @@ const clock=new THREE.Clock();
 function loop(){
   requestAnimationFrame(loop);
   const dt=Math.min(clock.getDelta(), .05), t=clock.elapsedTime;
-  heroUpdate(dt); petUpdate(dt); seasonUpdate(dt, t);
+  heroUpdate(dt); walkUpdate(dt); petUpdate(dt); seasonUpdate(dt, t);
   animals.forEach(a=>{
     a.mx.update(dt);
     if(a.target){
@@ -1848,7 +1895,7 @@ function askQ(hard){
       let got='💧 물 1통';
       if(hard){ const c=['carrot','carrot','tomato','tomato','pump'][rand(0,4)]; S.seeds[c]++; got+=` + ${CROPS[c].icon} ${CROPS[c].name} 씨앗`; bump('rSeed'); }
       if(S.combo>=3){ S.combo=0; if(Math.random()<.5){ S.fert++; got+=' + ✨ 비료!'; bump('rFert'); } else { S.seeds.gold++; got+=' + 🌟 황금 씨앗!'; bump('rSeed'); } }
-      if(!review || geo){ S.unitRight=(S.unitRight||0)+1; S.master=S.master||{}; if(S.unitRight>=UNIT_GOAL && !S.master[st]){ S.master[st]=1; S.seeds.gold++; bump('rSeed'); got+=' + 🏅 단원 마스터! 🌟 황금 씨앗'; } }
+      if(!review || geo){ S.unitRight=(S.unitRight||0)+1; S.master=S.master||{}; if(S.unitRight>=UNIT_GOAL && !S.master[st]){ S.master[st]=1; S.seeds.gold++; bump('rSeed'); got+=' + 🏅 단원 마스터! 🌟 황금 씨앗 + 🚶 농장 산책이 열렸어요!'; setTimeout(walkBtnSync,50); } }
       msg=`<span class="fb ok">⭕ 정답! ${got}</span>`;
     }else{ S.combo=0; S.wrong=(S.wrong||0)+1; msg=`<span class="fb no">❌ 아쉬워요. 정답은 ${q.show}</span>`; }
     $('fb').outerHTML=`<div class="fb">${msg}</div>`;
