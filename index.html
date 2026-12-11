@@ -231,7 +231,7 @@ const CROPS = {
   milk:  {name:'우유', icon:'🥛', price:1.5, unit:'L', d:1}
 };
 const UNIT=c=>c.unit||'kg', DIG=c=>c.d==null?1:c.d;
-const MAXPLOTS = 12, PLOTCOST = 15, CHICKCOST = 20;
+const MAXPLOTS = 6, PLOTCOST = 15, CHICKCOST = 20;
 const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
 const $=id=>document.getElementById(id);
 
@@ -239,7 +239,7 @@ let STK={}, MY=null, VISIT=0, FR={}, LIKES={}, TREE={round:1, goal:30, drops:{}}
 function fresh(){
   const t=now();
   return {coins:10, water:2, fert:0, feed:2, fed:[0], seeds:{carrot:2,tomato:1,pump:0,gold:0}, combo:0, xp:0, harvests:0, right:0, wrong:0,
-    plotsN:6, animals:['chicken'], barn:[],
+    plotsN:2, animals:['chicken'], barn:[], pens:1, shelter:[{}],
     plots:[{crop:'carrot', plantedAt:t-30*H, wateredAt:t-30*H, gold:false}, null,null,null,null,null,null,null,null,null,null,null]};  // 환영 선물: 다 자란 당근 한 칸
 }
 /* ---------- 파이어베이스: 반 코드 + 번호 ---------- */
@@ -256,7 +256,7 @@ function normalize(raw){
   raw.barn=raw.barn?Object.values(raw.barn):[]; raw.animals=raw.animals?Object.values(raw.animals):['chicken'];
   { const FD=raw.fed||{}; raw.fed=raw.animals.map((_,k)=>FD[k]||0); } if(raw.feed==null) raw.feed=2;
   raw.seeds=Object.assign({carrot:0,tomato:0,pump:0,gold:0},raw.seeds||{});
-  ['coins','water','fert','combo','xp','harvests','right','wrong','stage','unitRight'].forEach(k=>raw[k]=raw[k]||0); raw.plotsN=raw.plotsN||6; raw.master=raw.master||{}; raw.vpos=raw.vpos||{};
+  ['coins','water','fert','combo','xp','harvests','right','wrong','stage','unitRight'].forEach(k=>raw[k]=raw[k]||0); raw.plotsN=Math.min(6,raw.plotsN||2); raw.pens=Math.min(3,raw.pens||1); { const SH=raw.shelter||[]; raw.shelter=[0,1,2].map(k=>SH[k]||{}); } raw.master=raw.master||{}; raw.vpos=raw.vpos||{};
   return raw;
 }
 function save(){
@@ -306,8 +306,15 @@ const animals = [];       // {type, o, mx, act, target, wait}
 const ANIMALS = { chicken:{name:'병아리', icon:'🐥', cost:10, size:.6, model:'Pet_chick'}, bunny:{name:'토끼', icon:'🐰', cost:15, size:.75, model:'Pet_bunny'}, pig:{name:'돼지', icon:'🐷', cost:20, size:.95, model:'Pet_pig'}, cow:{name:'소', icon:'🐄', cost:30, size:1.35, model:'Pet_cow'} };
 const OLD_ANIMAL = { sheep:'bunny' };   // 예전에 산 양은 토끼로 보여 줌
 const PETS = { dog:{name:'강아지', icon:'🐶', cost:25, size:.75, model:'Pet_dog'}, cat:{name:'고양이', icon:'🐱', cost:25, size:.7, model:'Pet_cat'} };
-const MAXANIMALS = 6;
+const MAXANIMALS = 12;
+const animalCap=()=>Math.min(MAXANIMALS,(S.pens||1)*PEN_CAP);
 const PEN = { x0:2.6, x1:8, z0:-7.6, z1:-3.8 };
+const PENS=[PEN, {x0:9.2, x1:14.6, z0:-7.6, z1:-3.8}, {x0:9.2, x1:14.6, z0:-2.4, z1:1.4}];
+const PEN_CAP=4, PENCOST=25;
+const penOf=k=>Math.min(Math.floor(k/PEN_CAP), Math.max(0,(S&&S.pens||1)-1));
+const SHELTERS={ tent:{icon:'⛺', name:'천막', cost:6, for:'여름 그늘·비 막이', sum:true, win:false},
+  straw:{icon:'🌾', name:'짚 더미', cost:6, for:'겨울 보온', sum:false, win:true},
+  shed:{icon:'🏠', name:'지붕 축사', cost:15, for:'여름·겨울 모두', sum:true, win:true} };
 
 function b64ToBuf(b){ const s=atob(b), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u.buffer; }
 async function loadModels(){
@@ -369,7 +376,7 @@ const ROUND_COL={ spring:[[0xffb7cf,0xffd1e1,0xff9ec4],[0xffc4d8,0xffe0ea,0xffad
   winter:[[0xf6f9fc,0xffffff,0xe9f1f8]] };
 function buildRoundTrees(){
   const trunkM=new THREE.MeshStandardMaterial({color:0x7a4e2c, roughness:1, flatShading:true});
-  const spots=[[-13.5,-3.2,1.15],[-4.2,-11.6,1],[1.8,-12.2,1.1],[8.6,-12.4,.95],[14.6,-3.6,1.1],[14,2.6,.95],[-13.8,3.6,1],[-9.8,-12.2,.9],[5.6,-11.4,.85]];
+  const spots=[[-13.5,-3.2,1.15],[-4.2,-11.6,1],[1.8,-12.2,1.1],[8.6,-12.4,.95],[17.6,-5.5,1.1],[17.8,3.2,.95],[-13.8,3.6,1],[-9.8,-12.2,.9],[5.6,-11.4,.85]];
   SEAS.round=[];
   spots.forEach(([x,z,sc],k)=>{ const g=new THREE.Group(), blobs=[];
     const tr=new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,1.6,7), trunkM); tr.position.y=.8; tr.castShadow=true; g.add(tr);
@@ -428,14 +435,14 @@ function streamUpdate(dt){
 function buildSeasonDecor(){
   buildRoundTrees(); buildStream();
   // 봄·여름: 꽃과 풀
-  const fl=new THREE.Group(); const spots=[[-10,3.6],[-9,-3],[-3.5,-9.5],[1,-9.2],[7,3.8],[10,3],[11,-9],[-12,-8],[3,-10],[-6,-11],[9.5,-1],[-11.5,2]];
+  const fl=new THREE.Group(); const spots=[[-10,3.6],[-9,-3],[-3.5,-9.5],[1,-9.2],[7,3.8],[16.5,4.5],[11,-9.6],[-12,-8],[3,-10],[-6,-11],[16.8,-2],[-11.5,2]];
   spots.forEach(([x,z],k)=>{ const n=['Flower_1','Flower_2','Grass_1','Grass_2'][k%4]; if(!LIB[n]) return; const o=place(n, n.startsWith('Flower')?.9:.8); o.position.set(x,0,z); o.rotation.y=k; fl.add(o); });
   scene.add(fl); SEAS.decor.flowers=fl;
   // 가을: 호박과 낙엽 더미
   const au=new THREE.Group();
   [[-9.8,3.4],[1.6,-9.4],[9,2.6]].forEach(([x,z],k)=>{ if(!LIB.Pumpkin_4) return; const o=place('Pumpkin_4',1.1); o.position.set(x,0,z); o.rotation.y=k*2; au.add(o); });
   const leafM=new THREE.MeshStandardMaterial({color:0xd9772b, roughness:1});
-  [[-12,-1],[12.5,-3],[4.5,-11.5],[-3,-12]].forEach(([x,z])=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8), leafM); m.scale.set(1.3,.25,1); m.position.set(x,.05,z); au.add(m); });
+  [[-12,-1],[17,-3],[4.5,-11.5],[-3,-12]].forEach(([x,z])=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8), leafM); m.scale.set(1.3,.25,1); m.position.set(x,.05,z); au.add(m); });
   scene.add(au); SEAS.decor.autumn=au;
   // 겨울: 눈사람
   const wi=new THREE.Group(), snowM=new THREE.MeshStandardMaterial({color:0xffffff, roughness:.9}), blackM=new THREE.MeshStandardMaterial({color:0x222222}), carrotM=new THREE.MeshStandardMaterial({color:0xff8a1f});
@@ -445,9 +452,9 @@ function buildSeasonDecor(){
     const e1=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),blackM); e1.position.set(-.13,1.38,.37); const e2=e1.clone(); e2.position.x=.13;
     const hat=new THREE.Mesh(new THREE.CylinderGeometry(.26,.3,.36,16),new THREE.MeshStandardMaterial({color:0xd9483b})); hat.position.y=1.72;
     [b1,b2,nose,e1,e2,hat].forEach(m=>{ m.castShadow=true; g.add(m); }); g.position.set(x,0,z); g.scale.setScalar(sc); g.rotation.y=ry; wi.add(g); };
-  snowman(-9.8,3.2,1,.4); snowman(1.8,-9.4,.8,-.2); snowman(10.2,1.6,.9,-.6);
+  snowman(-9.8,3.2,1,.4); snowman(1.8,-9.4,.8,-.2); snowman(16.4,1.2,.9,-.6);
   const drift=new THREE.MeshStandardMaterial({color:0xffffff, roughness:1});
-  [[-12,-1],[12.5,-3],[4.5,-11.5],[-3,-12],[13,6]].forEach(([x,z])=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(1,14,8), drift); m.scale.set(1.6,.3,1.1); m.position.set(x,0,z); m.receiveShadow=true; wi.add(m); });
+  [[-12,-1],[17,-3],[4.5,-11.5],[-3,-12],[13,6]].forEach(([x,z])=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(1,14,8), drift); m.scale.set(1.6,.3,1.1); m.position.set(x,0,z); m.receiveShadow=true; wi.add(m); });
   scene.add(wi); SEAS.decor.winter=wi;
   // 나무 재질을 나무마다 따로
   SEAS.trees.forEach((t,k)=>t.traverse(m=>{ if(m.isMesh){ m.material=m.material.clone(); m.userData.c0=m.material.color.clone(); m.userData.k=k; } }));
@@ -518,11 +525,10 @@ function initWorld(){
   }
   // 울타리: 동물 우리
   const fenceAt=(x,z,ry,len)=>{ const f=place('Fence', len); f.position.set(x,0,z); f.rotation.y=ry; scene.add(f); };
-  for(let k=0;k<2;k++){ fenceAt(PEN.x0+1.35+k*2.7, PEN.z0, 0, 2.7); fenceAt(PEN.x0+1.35+k*2.7, PEN.z1, 0, 2.7); }
-  for(let k=0;k<2;k++){ fenceAt(PEN.x0, PEN.z0+.95+k*1.9, Math.PI/2, 1.9); fenceAt(PEN.x1, PEN.z0+.95+k*1.9, Math.PI/2, 1.9); }
+  window.__fenceAt=fenceAt;
   // 우물, 나무, 풀, 꽃
   const well=place('Well', 2); well.position.set(-1.2,0,-5.4); scene.add(well);
-  [['Apple_4',-13,-13,4.6],['Orange_4',-3.5,-13.5,4.4],['Apple_4',5.5,-13,4.2],['Orange_4',14,-12,4.6],['Apple_4',13,-2,3.8],['Orange_4',-13,0,4]]
+  [['Apple_4',-13,-13,4.6],['Orange_4',-3.5,-13.5,4.4],['Apple_4',5.5,-13,4.2],['Orange_4',14,-12,4.6],['Apple_4',18,-1,3.8],['Orange_4',-13,0,4]]
     .forEach(([n,x,z,s])=>{ const t=place(n,s); t.position.set(x,0,z); t.rotation.y=Math.random()*6; scene.add(t); SEAS.trees.push(t); });
   buildSeasonDecor(); applySeason();
   // 이름표
@@ -555,12 +561,9 @@ function setRotMode(on){ ROTMODE=on; const b=document.querySelector('.navpad .ro
 function resetCam(){ CAMGOAL=Object.assign({},CAM0); closePop(); }
 function buildNavPad(){
   const pad=document.createElement('div'); pad.className='navpad';
-  pad.innerHTML=`<div class="dpad"><button data-a="up" title="위로">▲</button><button data-a="left" title="왼쪽으로">◀</button><button data-a="home" class="home" title="처음 화면">🏠</button><button data-a="right" title="오른쪽으로">▶</button><button data-a="down" title="아래로">▼</button></div>
-    <div class="zcol"><button data-a="in" title="가까이">＋</button><button data-a="out" title="멀리">－</button></div>
-    <div class="zcol"><button data-a="rl" title="왼쪽으로 돌리기">⟲</button><button data-a="rr" title="오른쪽으로 돌리기">⟳</button></div>
-    <div class="zcol"><button data-a="tu" title="위에서 내려다보기">⤒</button><button data-a="td" title="옆에서 보기">⤓</button></div>
-    <div class="zcol"><button data-a="vil" title="다리 건너 우리 마을 보기" style="width:auto;padding:0 10px;font-size:16px">🏘️ 마을</button></div>
-    <div class="zcol"><button data-a="rot" class="rot" title="돌려보기 모드 켜기/끄기" style="width:auto;padding:0 10px;font-size:16px">🔄 돌려보기</button></div>`;
+  pad.innerHTML=`<button data-a="home" title="내 농장 처음 화면" style="width:auto;padding:0 14px;font-size:17px">🏡 농장</button>
+    <button data-a="vil" title="다리 건너 우리 마을 보기" style="width:auto;padding:0 14px;font-size:17px">🏘️ 마을</button>
+    <button data-a="rot" class="rot" title="돌려보기 모드 켜기/끄기" style="width:auto;padding:0 14px;font-size:17px">🔄 돌려보기</button>`;
   $('scene').appendChild(pad);
   const act={up:()=>panBy(0,.35),down:()=>panBy(0,-.35),left:()=>panBy(-.35,0),right:()=>panBy(.35,0),in:()=>zoomBy(.97),out:()=>zoomBy(1.03),rl:()=>turnBy(.035),rr:()=>turnBy(-.035),tu:()=>tiltBy(.025),td:()=>tiltBy(-.025),home:resetCam,vil:viewVillage,rot:()=>setRotMode(!ROTMODE)};
   let timer=null;
@@ -615,6 +618,7 @@ function buildCrop(p, gr, holder){
   });
 }
 function drawWorld(){
+  if(worldReady && S) buildPens();
   if(worldReady && animals.length) animalMarks();
   if(!worldReady||!S) return;
   plotObjs.forEach((po,i)=>{
@@ -652,7 +656,7 @@ function syncAnimals(){
   while(animals.length < S.animals.length){
     const raw=S.animals[animals.length], type=ANIMALS[raw]?raw:(OLD_ANIMAL[raw]||'chicken'), A=ANIMALS[type], g=LIB[A.model];
     const o=place(A.model, A.size);
-    o.position.set(rand(PEN.x0*10+10, PEN.x1*10-10)/10, 0, rand(PEN.z0*10+10, PEN.z1*10-10)/10); o.rotation.y=Math.random()*6; scene.add(o);
+    const P=PENS[penOf(animals.length)]; o.position.set(rand(P.x0*10+10, P.x1*10-10)/10, 0, rand(P.z0*10+10, P.z1*10-10)/10); o.rotation.y=Math.random()*6; scene.add(o);
     const mx=new THREE.AnimationMixer(o.children[0]);
     const clip=n=>g.animations.find(a=>a.name===n);
     const idle=mx.clipAction(clip('static')), move=mx.clipAction(clip('walk'));
@@ -788,7 +792,7 @@ function loop(){
       else { const sp=(a.type==='cow'?.6:a.type==='chicken'?.5:.8)*dt; a.o.position.x+=dx/d*sp; a.o.position.z+=dz/d*sp;
         const ry=Math.atan2(dx,dz); a.o.rotation.y += (((ry-a.o.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI)*.1; }
     } else if((a.wait-=dt)<=0){
-      a.target={x:rand(PEN.x0*10+8, PEN.x1*10-8)/10, z:rand(PEN.z0*10+8, PEN.z1*10-8)/10};
+      const P=PENS[penOf(animals.indexOf(a))]; a.target={x:rand(P.x0*10+8, P.x1*10-8)/10, z:rand(P.z0*10+12, P.z1*10-8)/10};
       a.idle.fadeOut(.3); a.move.reset().fadeIn(.3).play();
     }
   });
@@ -898,7 +902,7 @@ function fxUpdate(dt){ for(let k=FX.length-1;k>=0;k--){ const e=FX[k]; e.t+=dt; 
 const FEEDCOST=2, GIFT_H=12;
 const GIFTS={ chicken:{icon:'🥚', text:'달걀'}, cow:{icon:'🥛', text:'우유'}, pig:{icon:'🪙', text:'코인 3개'}, bunny:{icon:'✨', text:'비료 1개'} };
 const fedAt=k=>(S.fed||[])[k]||0;
-function animalState(k){ const t=fedAt(k); if(!t) return 'hungry'; return now()-t>=GIFT_H*H ? 'gift' : 'full'; }
+function animalState(k){ const t=fedAt(k); if(!t) return 'hungry'; return now()-t>=giftHours(k)*H ? 'gift' : 'full'; }
 function pickAnimal(e){
   const r=R.domElement.getBoundingClientRect(); let best=null, bd=46;
   animals.forEach((a,k)=>{ const v=a.o.position.clone(); v.y+=.4; v.project(cam);
@@ -908,10 +912,12 @@ function pickAnimal(e){
 function animalScreen(k){ const a=animals[k], v=a.o.position.clone(), r=R.domElement; v.y+=.4; v.project(cam); return {x:(v.x+1)/2*r.clientWidth, y:(1-v.y)/2*r.clientHeight}; }
 function openAnimal(k){
   const a=animals[k]; if(!a) return; const A=ANIMALS[a.type], G=GIFTS[a.type], st=animalState(k), dis=canAct()?'':'disabled';
-  let html=`<h3>${A.icon} ${A.name}</h3>`;
+  let html=`<h3>${A.icon} ${A.name} <small style="font-size:14px;color:var(--muted)">${penOf(k)+1}번 우리</small></h3>`;
+  if(needCover()&&!penCovered(penOf(k))) html+=`<p style="color:#c4572e">${seasonNow()==='winter'?'🥶 너무 추워요! 🌾 짚 더미나 🏠 지붕 축사':'🥵 덥고 비가 와요! ⛺ 천막이나 🏠 지붕 축사'}를 지어 주면 선물이 빨리 나와요. (지금은 이틀 걸려요)</p>`;
+  else if(needCover()) html+=`<p style="color:#2f8a3e">${seasonNow()==='winter'?'🔥 따뜻해요!':'⛺ 시원해요!'} 보호 시설 덕분에 기분이 좋아요</p>`;
   if(VISIT) html+=`<p>${st==='hungry'?'배가 고파 보여요 🍽️':st==='gift'?'선물을 준비했대요 🎁':'배불러서 기분이 좋아요 💕'}</p>`;
   else if(st==='hungry') html+=`<p>배가 고파요! 사료를 주면 하룻밤 뒤에 ${G.icon} ${G.text}을(를) 선물해요.</p>${canAct()?'':'<p style="color:#d9483b">🔒 지금은 구경만 할 수 있어요.</p>'}<div class="row"><button class="act" ${dis||((S.feed||0)>0?'':'disabled')} onclick="feedAnimal(${k})">🌾 사료 주기 (${S.feed||0})</button></div>${(S.feed||0)>0?'':'<p style="color:var(--muted)">사료는 상점에서 사요.</p>'}`;
-  else if(st==='full') html+=`<p>냠냠, 배불러요! 💕<br>${G.icon} 선물까지 ${leftText(GIFT_H*H-(now()-fedAt(k)))} 남았어요.</p>`;
+  else if(st==='full') html+=`<p>냠냠, 배불러요! 💕<br>${G.icon} 선물까지 ${leftText(giftHours(k)*H-(now()-fedAt(k)))} 남았어요.</p>`;
   else html+=`<p>고맙다고 ${G.icon} ${G.text}을(를) 준비했어요!</p><div class="row"><button class="act" ${dis} onclick="takeGift(${k})">🎁 선물 받기</button></div>`;
   closePop();
   const sc=$('scene'), p=animalScreen(k), W=sc.clientWidth, Hh=sc.clientHeight;
@@ -920,7 +926,7 @@ function openAnimal(k){
   let left=p.x-125, top=p.y+30; if(top+d.offsetHeight>Hh-8) top=p.y-30-d.offsetHeight;
   d.style.left=Math.max(8,Math.min(W-258,left))+'px'; d.style.top=Math.max(8,top)+'px';
 }
-function penSpot(k){ const a=animals[k]; return {x:Math.max(PEN.x0+.4,Math.min(PEN.x1-.4,a.o.position.x)), z:PEN.z1+.55}; }
+function penSpot(k){ const a=animals[k], P=PENS[penOf(k)]; return {x:Math.max(P.x0+.4,Math.min(P.x1-.4,a.o.position.x)), z:P.z1+.55}; }
 function animalJob(k, fn, msg){
   if(!guard()) return; closePop();
   const key='a'+k; if(pendingAt(key)){ toast('🧑‍🌾 그 동물에게 할 일이 이미 있어요'); return; }
@@ -945,7 +951,7 @@ function giftNow(k){
 }
 function fxAtPos(p, emo){ const sp=sprite(emo,'rgba(255,255,255,.9)','#000',64); sp.position.set(p.x,1.2,p.z); scene.add(sp); FX.push({sp,t:0}); }
 function animalMarks(){
-  animals.forEach((a,k)=>{ const st=animalState(k), want=st==='hungry'?'🍽️':st==='gift'?'🎁':'';
+  animals.forEach((a,k)=>{ const st=animalState(k), cold=needCover()&&!penCovered(penOf(k)), want=st==='hungry'?'🍽️':st==='gift'?'🎁':cold?(seasonNow()==='winter'?'🥶':(typeof raining==='function'&&raining()?'☔':'🥵')):'';
     if(a.markE===want) return; if(a.mark){ scene.remove(a.mark); a.mark=null; } a.markE=want;
     if(want){ a.mark=sprite(want,'#ffffff','#000',64); a.mark.scale.multiplyScalar(1.6); scene.add(a.mark); } });
 }
@@ -1092,6 +1098,41 @@ function buildAt(k,pos){
 const popIn=[];
 function popUpdate(dt){ for(let k=popIn.length-1;k>=0;k--){ const p=popIn[k]; p.t+=dt; const x=Math.min(1,p.t/.6), e=1+Math.sin(x*Math.PI)*.18*(1-x);
   p.o.scale.setScalar(Math.max(.01,x*e)); if(x>=1){ p.o.scale.setScalar(1); popIn.splice(k,1); } } }
+
+
+/* ---------- 동물 우리와 보호 시설 ---------- */
+function penCovered(p){ const sh=(S.shelter||[])[p]||{}, sea=seasonNow(); if(sea==='summer') return !!(sh.tent||sh.shed); if(sea==='winter') return !!(sh.straw||sh.shed); return true; }
+const needCover=()=>{ const sea=seasonNow(); return sea==='summer'||sea==='winter'; };
+const giftHours=k=>needCover() && !penCovered(penOf(k)) ? GIFT_H*2 : GIFT_H;
+let penKey='', penObjs=[];
+function makeShelter(type){
+  const g=new THREE.Group(), M=(c)=>new THREE.MeshStandardMaterial({color:c, roughness:.9, flatShading:true});
+  if(type==='tent'){ const t=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,2.2,3,1,false), M(0xf2994a)); t.rotation.z=Math.PI/2; t.rotation.x=Math.PI/2; t.rotation.order='ZXY'; t.rotation.set(0,0,Math.PI/2); t.position.y=.55; t.scale.set(1,1,.9); g.add(t);
+    const s2=new THREE.Mesh(new THREE.BoxGeometry(2.2,.08,.25), M(0xfff1d6)); s2.position.set(0,1.1,0); g.add(s2); }
+  else if(type==='straw'){ [[-.5,0],[.5,0],[0,.45]].forEach(([x,y])=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(.9,.45,.6), M(0xe8c45a)); b.position.set(x,.23+y,0); g.add(b); }); }
+  else { const wood=M(0x9a6a3c), roof=M(0xc0503a);
+    [[-1.2,-.6],[1.2,-.6],[-1.2,.6],[1.2,.6]].forEach(([x,z])=>{ const p=new THREE.Mesh(new THREE.BoxGeometry(.14,1.4,.14), wood); p.position.set(x,.7,z); g.add(p); });
+    const r=new THREE.Mesh(new THREE.BoxGeometry(2.8,.14,1.8), roof); r.position.y=1.48; r.rotation.x=-.18; g.add(r); }
+  g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } }); return g;
+}
+function buildPens(){
+  const key=(S.pens||1)+'|'+JSON.stringify(S.shelter||[]); if(key===penKey || !window.__fenceAt) return; penKey=key;
+  penObjs.forEach(o=>scene.remove(o)); penObjs=[];
+  const fa=(x,z,ry,len)=>{ const f=place('Fence', len); f.position.set(x,0,z); f.rotation.y=ry; scene.add(f); penObjs.push(f); };
+  for(let p=0;p<(S.pens||1);p++){ const P=PENS[p], w=(P.x1-P.x0)/2, d=(P.z1-P.z0)/2;
+    for(let k=0;k<2;k++){ fa(P.x0+w/2+k*w, P.z0, 0, w); fa(P.x0+w/2+k*w, P.z1, 0, w); }
+    for(let k=0;k<2;k++){ fa(P.x0, P.z0+d/2+k*d, Math.PI/2, d); fa(P.x1, P.z0+d/2+k*d, Math.PI/2, d); }
+    const sh=(S.shelter||[])[p]||{}; let off=0;
+    ['shed','tent','straw'].forEach(t=>{ if(!sh[t]) return; const o=makeShelter(t); o.position.set(P.x0+1.6+off, 0, P.z0+1.1); scene.add(o); penObjs.push(o); off+= t==='shed'?3:2.4; });
+    if(p>0){ const lb=sprite(`${p+1}번 우리`,'rgba(255,250,240,.9)','#2f2a22',140); lb.scale.multiplyScalar(.6); lb.position.set((P.x0+P.x1)/2,1.6,P.z1); scene.add(lb); penObjs.push(lb); } }
+}
+function buyPen(){ if(!guard()) return; if((S.pens||1)>=3||S.coins<PENCOST) return; S.coins-=PENCOST; S.pens=(S.pens||1)+1; S.shelter=S.shelter||[{},{},{}]; while(S.shelter.length<3) S.shelter.push({});
+  const P=PENS[S.pens-1]; penJob(P,'🪵'); after(`🐾 ${S.pens}번째 동물 우리를 지었어요! 동물을 ${animalCap()}마리까지 키울 수 있어요`); }
+function buyShelter(t){ if(!guard()) return; const SH=SHELTERS[t]; S.shelter=S.shelter||[{},{},{}]; while(S.shelter.length<3) S.shelter.push({});
+  let p=-1; for(let k=0;k<(S.pens||1);k++){ const sh=S.shelter[k]; if(!sh[t] && !(sh.shed && t!=='shed')){ p=k; break; } }
+  if(p<0){ toast('모든 우리에 이미 있어요'); return; } if(S.coins<SH.cost) return;
+  S.coins-=SH.cost; S.shelter[p][t]=1; penJob(PENS[p],SH.icon); after(`${SH.icon} ${p+1}번 우리에 ${SH.name}을(를) 지었어요! (${SH.for})`); }
+function penJob(P,emo){ if(!hero||cutting) return; JOBS.push({i:'pen'+Math.random(), pos:{x:(P.x0+P.x1)/2, z:P.z1+.55}, face:Math.PI, anim:'interact-right', at:.5, dur:1.4, fn:()=>fxAtPos({x:(P.x0+P.x1)/2, z:(P.z0+P.z1)/2},emo)}); }
 
 function buyPlot(){ if(!guard()) return; if(S.coins<PLOTCOST) return; S.coins-=PLOTCOST; S.plotsN++; closePop(); after('🪓 밭이 하나 늘었어요!'); bump('rCoin'); }
 function after(msg){ save(); drawTop(); drawWorld(); syncAnimals(); animalMarks(); petSync(); if(msg) toast(msg); }
@@ -1379,9 +1420,11 @@ function drawShop(){
   const seed=c=>`<div class="item"><span class="ic">${CROPS[c].icon}</span><span class="tx"><b>${CROPS[c].name} 씨앗</b>${CROPS[c].hours/24}일이면 다 자라요 · 가진 것 ${S.seeds[c]}개</span><button data-b="${c}" ${S.coins>=CROPS[c].seedCost?'':'disabled'}>🪙 ${CROPS[c].seedCost}</button></div>`;
   $('body').innerHTML=`<div class="h">🌱 씨앗</div><div class="items" id="shop">${seed('carrot')}${seed('tomato')}${seed('pump')}</div>
     <div class="h">🏡 농장 꾸미기</div><div class="items" id="shop2">
-      ${Object.entries(ANIMALS).map(([k,A])=>`<div class="item"><span class="ic">${A.icon}</span><span class="tx"><b>${A.name} 한 마리</b>우리에서 놀아요 · 동물 ${S.animals.length}/${MAXANIMALS}</span><button data-b="an-${k}" ${S.coins>=A.cost&&S.animals.length<MAXANIMALS?'':'disabled'}>🪙 ${A.cost}</button></div>`).join('')}
+      ${Object.entries(ANIMALS).map(([k,A])=>`<div class="item"><span class="ic">${A.icon}</span><span class="tx"><b>${A.name} 한 마리</b>우리에서 놀아요 · 동물 ${S.animals.length}/${animalCap()}${S.animals.length>=animalCap()&&(S.pens||1)<3?' (우리를 더 지어요)':''}</span><button data-b="an-${k}" ${S.coins>=A.cost&&S.animals.length<animalCap()?'':'disabled'}>🪙 ${A.cost}</button></div>`).join('')}
       ${Object.entries(PETS).map(([k,P])=>`<div class="item"><span class="ic">${P.icon}</span><span class="tx"><b>반려${P.name}</b>${S.pet===k?'지금 함께 다녀요 💕':'내 캐릭터를 졸졸 따라다녀요'+(S.pet?' (지금 친구와 바꿔요)':'')}</span><button data-b="pet-${k}" ${S.pet!==k&&S.coins>=P.cost?'':'disabled'}>${S.pet===k?'함께해요':'🪙 '+P.cost}</button></div>`).join('')}
       <div class="item"><span class="ic">🌾</span><span class="tx"><b>동물 사료 1포대</b>동물을 눌러 먹이를 줘요 · 가진 것 ${S.feed||0}포대</span><button data-b="feed" ${S.coins>=FEEDCOST?'':'disabled'}>🪙 ${FEEDCOST}</button></div>
+      <div class="item"><span class="ic">🐾</span><span class="tx"><b>동물 우리 더 짓기</b>지금 ${S.pens||1}개 / 최대 3개 · 우리마다 동물 ${PEN_CAP}마리</span><button data-b="pen" ${S.coins>=PENCOST&&(S.pens||1)<3?'':'disabled'}>🪙 ${PENCOST}</button></div>
+      ${Object.entries(SHELTERS).map(([k,H])=>{ const have=(S.shelter||[]).slice(0,S.pens||1).filter(sh=>sh[k]||(sh.shed&&k!=='shed')).length; return `<div class="item"><span class="ic">${H.icon}</span><span class="tx"><b>${H.name}</b>${H.for} · 우리 ${have}/${S.pens||1}개에 있어요</span><button data-b="sh-${k}" ${S.coins>=H.cost&&have<(S.pens||1)?'':'disabled'}>🪙 ${H.cost}</button></div>`; }).join('')}
       <div class="item"><span class="ic">🟫</span><span class="tx"><b>밭 넓히기</b>지금 ${S.plotsN}칸 / 최대 ${MAXPLOTS}칸</span><button data-b="plot" ${S.coins>=PLOTCOST&&S.plotsN<MAXPLOTS?'':'disabled'}>🪙 ${PLOTCOST}</button></div></div>`;
   document.querySelectorAll('#shop button,#shop2 button').forEach(b=>b.onclick=()=>{
     if(!guard()) return drawSide();
@@ -1389,6 +1432,8 @@ function drawShop(){
     if(t.startsWith('pet-')){ const k=t.slice(4), P=PETS[k]; S.coins-=P.cost; S.pet=k; after(`${P.icon} 반려${P.name}가 생겼어요! 내 캐릭터를 따라다녀요.`); }
     else if(t.startsWith('an-')){ const k=t.slice(3), A=ANIMALS[k]; S.coins-=A.cost; S.animals.push(k); (S.fed=S.fed||[]).push(0); after(`${A.icon} ${A.name}이(가) 농장에 왔어요!`); }
     else if(t==='feed'){ S.coins-=FEEDCOST; S.feed=(S.feed||0)+1; after('🌾 사료를 한 포대 샀어요! 동물을 눌러 먹이를 줘요.'); }
+    else if(t==='pen'){ buyPen(); }
+    else if(t.startsWith('sh-')){ buyShelter(t.slice(3)); }
     else if(t==='plot'){ S.coins-=PLOTCOST; S.plotsN++; after('🪓 밭이 하나 늘었어요!'); }
     else { S.coins-=CROPS[t].seedCost; S.seeds[t]++; after(`${CROPS[t].icon} ${CROPS[t].name} 씨앗을 샀어요!`); }
     bump('rCoin'); drawShop();
