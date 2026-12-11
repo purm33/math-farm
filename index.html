@@ -467,7 +467,7 @@ function applySeason(){
   SEAS.decor.flowers.visible = id==='spring'||id==='summer';
   SEAS.decor.autumn.visible = id==='autumn';
   SEAS.decor.winter.visible = id==='winter';
-  paintRoundTrees(id); paintStream(id);
+  paintRoundTrees(id); paintStream(id); paintPool();
   SEAS.trees.forEach(t=>t.traverse(m=>{ if(!m.isMesh) return; const c0=m.userData.c0, k=m.userData.k, M=m.material;
     M.color.copy(c0); M.emissive.setHex(0); M.emissiveIntensity=1;
     if(id==='summer') M.color.multiply(new THREE.Color(.92,1.05,.9));
@@ -610,6 +610,7 @@ function pick(e){
 }
 function onPick(e){
   if(BUILD){ buildPick(e); return; }
+  if(poolHit(e)){ playPool(); return; }
   { const k=pickAnimal(e); if(k!==null){ selPlot=null; drawWorld(); return openAnimal(k); } }
   const i=pick(e); if(i===null){ closePop(); selPlot=null; drawWorld(); return; }
   if(i===S.plotsN){ selPlot=null; drawWorld(); openPopBuy(); return; }
@@ -760,7 +761,7 @@ function heroUpdate(dt){
   fxUpdate(dt); camTween(dt); popUpdate(dt); animalMarkUpdate(clock.elapsedTime);
   if(!hero) return; hero.mx.update(dt);
   if(JOB && JOB.t!=null){                          // 밭 앞에서 일하는 중
-    JOB.t+=dt;
+    JOB.t+=dt; if(JOB.swim) swimStep(JOB);
     if(!JOB.done && JOB.t>=(JOB.at??.55)){ JOB.done=1; try{ JOB.fn(); }catch(e){ console.error(e); } }
     if(JOB.t>=(JOB.dur??1.4)){ JOB=null; hero.busy=0; hero.speed=0; if(!JOBS.length) heroPlay('idle'); }
     return;
@@ -975,9 +976,9 @@ function animalMarkUpdate(t){ animals.forEach(a=>{ if(a.mark) a.mark.position.se
 const VILLAGE=[ // 단원 순서대로
   {b:'오두막', x:-10.6, z:9.4, r:.5, s:3.2}, {b:'우물', x:-3.6, z:9.2, r:-.4, s:2.2},
   {b:'목공소', x:-12, z:13, r:.9, s:3.6}, {b:'대장간', x:-2.6, z:12.8, r:-.7, s:3.4},
-  {b:'시장', x:-11.4, z:16.6, r:.6, s:3.8}, {b:'물레방아', x:1.6, z:8.4, r:-.3, s:3.4},
+  {b:'수영장', x:-11.4, z:16.6, r:.6, s:3.6}, {b:'물레방아', x:1.6, z:8.4, r:-.3, s:3.4},
   {b:'풍차', x:5.6, z:11.6, r:-.6, s:4.6}, {b:'숙소', x:-2.6, z:16.6, r:-.5, s:3.8},
-  {b:'마을 회관', x:1.8, z:15.2, r:-.8, s:3.8}, {b:'망루', x:-15.6, z:10.6, r:.8, s:4.2},
+  {b:'시장', x:1.8, z:15.2, r:-.8, s:3.8}, {b:'망루', x:-15.6, z:10.6, r:.8, s:4.2},
   {b:'광산', x:8.6, z:16.2, r:-.9, s:3.8}, {b:'성', x:-7, z:20.5, r:0, s:6.2} ];
 const VLIB={}; let villageReady=false; const vObjs=[]; let builtStage=-1;
 const shortUnit=U=>U.t.replace('학기 ','-').replace('단원','');
@@ -990,8 +991,79 @@ function vPlace(name, size){ LIB['__v']=VLIB[name]; const o=place('__v', size); 
 const isPV=()=>typeof PREVIEW!=='undefined'&&PREVIEW;
 function vInfo(k){ const p=((S&&S.vpos)||{})[k]; return p? Object.assign({},VILLAGE[k],p) : VILLAGE[k]; }
 function vTokens(){ const T=MY||S; if(!T) return []; const L=[]; for(let k=0;k<=(T.stage||0);k++) if(!(T.vpos||{})[k]) L.push(k); return L; }
+
+/* ---------- 🏊 수영장 (1-5) ---------- */
+const POOL_K=4; let poolWaters=[];
+function makePool(size){
+  const g=new THREE.Group(), M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.8, flatShading:true},o||{}));
+  const W=3.2, D=2.2;
+  [[0,-D/2-.15,W+.6,.3],[0,D/2+.15,W+.6,.3]].forEach(([x,z,w,d])=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(w,.3,d),M(0xf3e6c8)); b.position.set(x,.15,z); g.add(b); });
+  [[-W/2-.15,0],[W/2+.15,0]].forEach(([x,z])=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,D),M(0xf3e6c8)); b.position.set(x,.15,z); g.add(b); });
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(W,.06,D),M(0x7fd3f0)); floor.position.y=.02; g.add(floor);
+  const water=new THREE.Mesh(new THREE.BoxGeometry(W,.04,D),M(0x3fb8ff,{transparent:true, opacity:.8, roughness:.2})); water.position.y=.22; g.add(water); poolWaters.push(water); water.userData.pool=1;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.32,.11,8,16),M(0xff5d5d)); ring.rotation.x=Math.PI/2; ring.position.set(.8,.26,-.3); g.add(ring);
+  const ring2=new THREE.Mesh(new THREE.TorusGeometry(.28,.1,8,16),M(0xffd23f)); ring2.rotation.x=Math.PI/2; ring2.position.set(-.7,.26,.4); g.add(ring2);
+  [-.15,.15].forEach(x=>{ const r=new THREE.Mesh(new THREE.BoxGeometry(.05,.7,.05),M(0xd8d8d8)); r.position.set(W/2-.3+x,.5,-D/2-.12); g.add(r); });
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.8,6),M(0xffffff)); pole.position.set(-W/2-.45,.9,-D/2-.4); g.add(pole);
+  const um=new THREE.Mesh(new THREE.ConeGeometry(.9,.45,8),M(0xff7aa2)); um.position.set(-W/2-.45,1.85,-D/2-.4); g.add(um);
+  g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } });
+  g.scale.setScalar(size/3.6); paintPool(); return g;
+}
+function paintPool(){ const ice=seasonNow()==='winter'; poolWaters=poolWaters.filter(w=>w.parent);
+  poolWaters.forEach(w=>{ w.material.color.setHex(ice?0xe4f4ff:0x3fb8ff); w.material.opacity=ice?.97:.8; w.material.roughness=ice?.35:.2; }); }
+function vModel(k,size){ return k===POOL_K ? makePool(size) : vPlace(k===8?'V4':'V'+k, size); }   // 2-3 마을 회관 자리에 시장
+function poolHit(e){
+  const v=vObjs[POOL_K]; if(!v) return false; const r=R.domElement.getBoundingClientRect(), p=v.o.position.clone(); p.y+=.3; p.project(cam);
+  return Math.hypot((p.x+1)/2*r.width-(e.clientX-r.left), (1-p.y)/2*r.height-(e.clientY-r.top)) < 70;
+}
+
+/* ---------- 놀이 용품 ---------- */
+const TOYS={ tube:{icon:'🛟', name:'튜브', cost:5, sea:'여름', desc:'물에 둥둥 떠서 놀아요'}, ball:{icon:'🏐', name:'비치볼', cost:4, sea:'여름', desc:'수영장에서 공놀이를 해요'},
+  skate:{icon:'⛸️', name:'스케이트', cost:8, sea:'겨울', desc:'얼음 위를 쌩쌩 달려요 (겨울에 꼭 필요해요)'}, glove:{icon:'🧤', name:'털장갑', cost:4, sea:'겨울', desc:'손이 따뜻해요'}, hat:{icon:'🧶', name:'털모자', cost:4, sea:'겨울', desc:'머리가 따뜻해요'} };
+let ACC=null;
+function accMake(ice){
+  const T=S.toys||{}, g=new THREE.Group(), M=c=>new THREE.MeshStandardMaterial({color:c, roughness:.8, flatShading:true});
+  const h=(()=>{ const b=new THREE.Box3().setFromObject(hero.o,true); return Math.max(.8,b.max.y-b.min.y); })();
+  const parts={};
+  if(!ice && T.tube){ const t=new THREE.Mesh(new THREE.TorusGeometry(.38,.13,8,18),M(0xff5d5d)); t.rotation.x=Math.PI/2; t.position.y=h*.32; g.add(t); parts.tube=t; }
+  if(!ice && T.ball){ const b=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),M(0xffffff)); const st=new THREE.Mesh(new THREE.TorusGeometry(.2,.035,6,16),M(0x3d8bfd)); b.add(st); const st2=st.clone(); st2.material=M(0xffd23f); st2.rotation.y=Math.PI/2; b.add(st2); scene.add(b); parts.ball=b; }
+  if(ice && T.hat){ const c=new THREE.Mesh(new THREE.ConeGeometry(.2,.32,10),M(0xd9483b)); c.position.y=h+.08; const pom=new THREE.Mesh(new THREE.SphereGeometry(.08,8,6),M(0xffffff)); pom.position.y=.18; c.add(pom); g.add(c); }
+  if(ice && T.glove){ [-1,1].forEach(sd=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),M(0x3d8bfd)); m.position.set(sd*.32,h*.42,0); g.add(m); }); }
+  if(ice && T.skate){ [-1,1].forEach(sd=>{ const k=new THREE.Mesh(new THREE.BoxGeometry(.12,.06,.34),M(0xb8c4d0)); k.position.set(sd*.1,.03,0); g.add(k); }); }
+  g.traverse(m=>{ if(m.isMesh) m.castShadow=true; }); scene.add(g); ACC={g, parts, h}; }
+function accUpdate(t,done){
+  if(!ACC) return; if(done){ scene.remove(ACC.g); if(ACC.parts.ball) scene.remove(ACC.parts.ball); ACC=null; return; }
+  const p=hero.o.position; ACC.g.position.copy(p); ACC.g.rotation.y=hero.o.rotation.y;
+  if(ACC.parts.ball){ const S2=JOB&&JOB.swim; if(S2){ const a=t*1.7; ACC.parts.ball.position.set(S2.cx+Math.cos(a)*.9, .3+Math.abs(Math.sin(t*4))*.7, S2.cz+Math.sin(a)*.45); ACC.parts.ball.rotation.x+=.1; } }
+}
+
+function playPool(){
+  if(!hero||cutting||JOBS.length||JOB) return; const V=vInfo(POOL_K), BZ=STREAM_Z, ice=seasonNow()==='winter';
+  if(ice && !(S.toys||{}).skate){ toast('⛸️ 얼음이 꽁꽁! 상점에서 스케이트를 사 오면 탈 수 있어요'); return; }
+  closePop(); cutting=true;
+  const step=(p,extra)=>JOBS.push(Object.assign({i:'pl'+JOBS.length+Math.random(), pos:p, anim:null, at:0, dur:.01, fn:()=>{}, walk:3.4}, extra||{}));
+  const myFarm=hero.o.position.z<BZ;
+  if(myFarm){ step({x:-7,z:BZ-1.9}); step({x:-7,z:BZ+1.9}); }
+  const ex=V.x, ez=V.z+1.6;
+  step({x:ex,z:ez},{fn:()=>toast(ice?'⛸️ 꽁꽁 언 수영장에서 스케이트를 타요!':'🏊 풍덩! 수영장에서 물놀이를 해요')});
+  step({x:ex,z:ez},{anim:ice?'walk':'jump', swim:{cx:V.x, cz:V.z, ice}, at:0, dur:6, fn:()=>{ accMake(ice); const T=S.toys||{}; const got=Object.keys(TOYS).filter(k=>T[k]&&(TOYS[k].sea==='겨울')===ice); if(got.length) toast(`${got.map(k=>TOYS[k].icon).join(' ')} ${ice?'따뜻하게 차려입고 슝슝!':'신나게 물놀이!'}`); }});
+  if(myFarm){ step({x:-7,z:BZ+1.9}); step({x:-7,z:BZ-1.9},{fn:()=>{ cutting=false; }}); }
+  if(!myFarm) step({x:ex,z:ez},{fn:()=>{ cutting=false; }});
+  CAMGOAL={tx:(V.x-7)/2, tz:Math.max(7.5,V.z-1.5), zoom:1.02};
+}
+function swimStep(J){
+  const t=J.t, S2=J.swim, p=hero.o.position, sc=(vInfo(POOL_K).s||3.6)/3.6;
+  if(t<.5){ const a=t/.5; p.x=S2.cx+ (0)*a; p.z=(S2.cz+1.6*sc)*(1-a)+S2.cz*a; p.y=S2.ice?.25:.25+Math.sin(a*Math.PI)*.8; return; }
+  const a=(t-.5)*(S2.ice?1.6:1.1), r=.75*sc; p.x=S2.cx+Math.sin(a)*r*1.3; p.z=S2.cz+Math.cos(a)*r*.7;
+  p.y= S2.ice? .25 : ((S.toys||{}).tube? .08 : -.05)+Math.sin(t*5)*.06; hero.o.rotation.y=a+Math.PI/2;
+  if(!S2.ice && Math.random()<.04) fxAtPos({x:p.x, z:p.z}, pickOne(['💦','🫧','💧']));
+  if(S2.ice && Math.random()<.03) fxAtPos({x:p.x, z:p.z}, '✨');
+  accUpdate(t, false);
+  if(t>5.6){ p.y=0; p.x=S2.cx; p.z=S2.cz+1.6*sc; accUpdate(t,true); }
+}
+
 function makeVillageObj(k){
-  const V=vInfo(k), o=vPlace('V'+k, V.s); o.position.set(V.x,0,V.z); o.rotation.y=V.r;
+  const V=vInfo(k), o=vModel(k, V.s); o.position.set(V.x,0,V.z); o.rotation.y=V.r;
   const sign=sprite(`${shortUnit(UNITS[k])} ${V.b}`,'rgba(255,250,240,.95)','#2f2a22',200); sign.scale.multiplyScalar(.8); sign.position.set(V.x,V.s*.95+.6,V.z);
   return {o, sign};
 }
@@ -1074,7 +1146,7 @@ function buildOK(k,x,z){
 }
 function buildGhost(){
   if(BUILD.ghost) scene.remove(BUILD.ghost);
-  const V=VILLAGE[BUILD.k], g=vPlace('V'+BUILD.k, V.s); BUILD.ok=buildOK(BUILD.k,BUILD.pos.x,BUILD.pos.z);
+  const V=VILLAGE[BUILD.k], g=vModel(BUILD.k, V.s); BUILD.ok=buildOK(BUILD.k,BUILD.pos.x,BUILD.pos.z);
   g.traverse(m=>{ if(m.isMesh){ m.material=m.material.clone(); m.material.transparent=true; m.material.opacity=.55; m.castShadow=false; if(!BUILD.ok) m.material.color.setHex(0xff6b6b); } });
   g.position.set(BUILD.pos.x,0,BUILD.pos.z); g.rotation.y=BUILD.r; scene.add(g); BUILD.ghost=g;
 }
@@ -1436,6 +1508,7 @@ function drawShop(){
       ${Object.entries(ANIMALS).map(([k,A])=>`<div class="item"><span class="ic">${A.icon}</span><span class="tx"><b>${A.name} 한 마리</b>우리에서 놀아요 · 동물 ${S.animals.length}/${animalCap()}${S.animals.length>=animalCap()&&(S.pens||1)<3?' (우리를 더 지어요)':''}</span><button data-b="an-${k}" ${S.coins>=A.cost&&S.animals.length<animalCap()?'':'disabled'}>🪙 ${A.cost}</button></div>`).join('')}
       ${Object.entries(PETS).map(([k,P])=>`<div class="item"><span class="ic">${P.icon}</span><span class="tx"><b>반려${P.name}</b>${S.pet===k?'지금 함께 다녀요 💕':'내 캐릭터를 졸졸 따라다녀요'+(S.pet?' (지금 친구와 바꿔요)':'')}</span><button data-b="pet-${k}" ${S.pet!==k&&S.coins>=P.cost?'':'disabled'}>${S.pet===k?'함께해요':'🪙 '+P.cost}</button></div>`).join('')}
       <div class="item"><span class="ic">🌾</span><span class="tx"><b>동물 사료 1포대</b>동물을 눌러 먹이를 줘요 · 가진 것 ${S.feed||0}포대</span><button data-b="feed" ${S.coins>=FEEDCOST?'':'disabled'}>🪙 ${FEEDCOST}</button></div>
+      ${(S.stage||0)>=POOL_K? `<div class="h" style="margin:10px 0 6px">🏊 수영장 놀이 용품</div>`+Object.entries(TOYS).map(([k,T])=>`<div class="item"><span class="ic">${T.icon}</span><span class="tx"><b>${T.name} <small style="color:var(--muted)">${T.sea}</small></b>${T.desc}</span><button data-b="toy-${k}" ${(S.toys||{})[k]?'disabled':S.coins>=T.cost?'':'disabled'}>${(S.toys||{})[k]?'있어요':'🪙 '+T.cost}</button></div>`).join('') : ''}
       <div class="item"><span class="ic">🐾</span><span class="tx"><b>동물 우리 더 짓기</b>지금 ${S.pens||1}개 / 최대 3개 · 우리마다 동물 ${PEN_CAP}마리</span><button data-b="pen" ${S.coins>=PENCOST&&(S.pens||1)<3?'':'disabled'}>🪙 ${PENCOST}</button></div>
       ${Object.entries(SHELTERS).map(([k,H])=>{ const have=(S.shelter||[]).slice(0,S.pens||1).filter(sh=>sh[k]||(sh.shed&&k!=='shed')).length; return `<div class="item"><span class="ic">${H.icon}</span><span class="tx"><b>${H.name}</b>${H.for} · 우리 ${have}/${S.pens||1}개에 있어요</span><button data-b="sh-${k}" ${S.coins>=H.cost&&have<(S.pens||1)?'':'disabled'}>🪙 ${H.cost}</button></div>`; }).join('')}
       <div class="item"><span class="ic">🟫</span><span class="tx"><b>밭 넓히기</b>지금 ${S.plotsN}칸 / 최대 ${MAXPLOTS}칸</span><button data-b="plot" ${S.coins>=PLOTCOST&&S.plotsN<MAXPLOTS?'':'disabled'}>🪙 ${PLOTCOST}</button></div></div>`;
@@ -1445,6 +1518,7 @@ function drawShop(){
     if(t.startsWith('pet-')){ const k=t.slice(4), P=PETS[k]; S.coins-=P.cost; S.pet=k; after(`${P.icon} 반려${P.name}가 생겼어요! 내 캐릭터를 따라다녀요.`); }
     else if(t.startsWith('an-')){ const k=t.slice(3), A=ANIMALS[k]; S.coins-=A.cost; S.animals.push(k); (S.fed=S.fed||[]).push(0); after(`${A.icon} ${A.name}이(가) 농장에 왔어요!`); }
     else if(t==='feed'){ S.coins-=FEEDCOST; S.feed=(S.feed||0)+1; after('🌾 사료를 한 포대 샀어요! 동물을 눌러 먹이를 줘요.'); }
+    else if(t.startsWith('toy-')){ const k=t.slice(4), T=TOYS[k]; if(S.coins>=T.cost && !(S.toys||{})[k]){ S.coins-=T.cost; S.toys=S.toys||{}; S.toys[k]=1; after(`${T.icon} ${T.name}을(를) 샀어요! 마을 수영장을 눌러 놀아요`); } }
     else if(t==='pen'){ buyPen(); }
     else if(t.startsWith('sh-')){ buyShelter(t.slice(3)); }
     else if(t==='plot'){ S.coins-=PLOTCOST; S.plotsN++; after('🪓 밭이 하나 늘었어요!'); }
@@ -1677,7 +1751,7 @@ function drawFriends(){
     <div class="flist">${nums.map(card).join('')}</div>`;
 }
 
-Object.assign(window,{goBuild,openBuildBar,closeBuild,buildTurn,buildGo,visitStep,viewGo,pvGo,pvTour,openStickers,giveSticker,feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
+Object.assign(window,{playPool,goBuild,openBuildBar,closeBuild,buildTurn,buildGo,visitStep,viewGo,pvGo,pvTour,openStickers,giveSticker,feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
 window.__t={screenOf, get S(){return S}, after, drawTop};
 const modelsP=loadModels(); modelsP.then(loadVillage);
 function startWorld(){ modelsP.then(()=>{ const l=$('loading'); if(l) l.remove(); initWorld(); }).catch(e=>{ $('loading').textContent='농장을 불러오지 못했어요 😢 새로고침해 주세요'; console.error(e); }); }
