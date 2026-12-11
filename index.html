@@ -148,6 +148,8 @@ const firebaseConfig = {
   .visit .hm{background:#3fa34d;color:#fff}
   .tree{background:linear-gradient(#dff3ff,#f3ead6);border-radius:18px;padding:14px;text-align:center}
   .tree .tb{font-size:74px;line-height:1.1}
+  .tree .art{margin:-14px -14px 8px;border-radius:18px 18px 0 0;overflow:hidden;line-height:0}
+  .tree .art svg{width:100%;height:auto;display:block}
   .tree .bar{height:18px;background:#e2d6bd;border-radius:999px;overflow:hidden;margin:8px 0 4px}
   .tree .bar span{display:block;height:100%;background:linear-gradient(90deg,#5cc6ff,#3fa34d)}
   .tree .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
@@ -1973,6 +1975,52 @@ function treeClaim(){
   if(treeSum()<TREE.goal || !(+TREE.drops[NUM]>0) || S.treeClaim===TREE.round) return;
   S.treeClaim=TREE.round; S.seeds.gold=(S.seeds.gold||0)+1; after('🎁 우리 반 나무가 준 황금 씨앗을 받았어요!'); drawFriends();
 }
+/* 우리 반 광장: 계절에 맞춘 작은 광장 그림 + 자라는 나무 */
+function plazaArt(pct,done){
+  const sea=seasonNow(), W=360, H=190;
+  const P={ spring:{sky:['#ffe6f0','#dff3ff'], hill:['#a6dc84','#8fd06e'], grass:'#9fd97f', leaf:['#ffb3cf','#ffc9dc','#ff9ec4'], petal:'#ffc1d6'},
+            summer:{sky:['#bfe8ff','#ecfaff'], hill:['#7cc865','#5fb850'], grass:'#86cf6c', leaf:['#58b04f','#6cc25e','#47a043'], petal:null},
+            autumn:{sky:['#ffe0b5','#fff4dc'], hill:['#d9b45a','#c9a24a'], grass:'#c7b062', leaf:['#f08a2e','#e8622e','#f2c94c'], petal:'#e8842e'},
+            winter:{sky:['#d8e6f4','#f7fbff'], hill:['#eef4f8','#e2ecf4'], grass:'#eef3f7', leaf:['#f5f9fc','#e9f1f8','#ffffff'], petal:'#ffffff'} }[sea];
+  const st=done?4:pct>=.66?3:pct>=.33?2:pct>0?1:0;
+  const cx=180, gy=150;
+  // 나무 (단계별로 커져요)
+  let tree='';
+  if(st===0||st===1){ const h=st?34:20;
+    tree=`<path d="M${cx} ${gy} q2 -${h/2} 0 -${h}" stroke="#6b8f3a" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <ellipse cx="${cx-11}" cy="${gy-h+4}" rx="12" ry="7" fill="#7cc35d" transform="rotate(-25 ${cx-11} ${gy-h+4})"/>
+      <ellipse cx="${cx+11}" cy="${gy-h}" rx="12" ry="7" fill="#8fd16a" transform="rotate(25 ${cx+11} ${gy-h})"/>`; }
+  else { const k=st===2?.62:st===3?.85:1, th=40*k, r=26*k, L=P.leaf;
+    const ty=gy-th, blobs=[[0,-r*.9,r],[-r*.85,-r*.35,r*.78],[r*.85,-r*.35,r*.78],[-r*.45,-r*1.45,r*.7],[r*.45,-r*1.45,r*.7],[0,-r*1.9,r*.55]];
+    tree=`<path d="M${cx-7*k} ${gy} L${cx-4*k} ${ty} L${cx+4*k} ${ty} L${cx+7*k} ${gy} Z" fill="#9a6232"/>`+
+      blobs.map(([x,y,rr],j)=>`<circle cx="${cx+x}" cy="${ty+y}" r="${rr}" fill="${L[j%3]}"${sea==='winter'?' stroke="#cfdceb" stroke-width="1.5"':''}/><circle cx="${cx+x-rr*.3}" cy="${ty+y-rr*.35}" r="${rr*.35}" fill="#fff" opacity=".22"/>`).join('');
+    if(done) tree+=[[-.9,-1],[.6,-1.2],[-.2,-1.9],[.95,-.55],[-.55,-.45],[.2,-.7]].map(([x,y])=>`<circle cx="${cx+x*r}" cy="${ty+y*r}" r="${5.5*k}" fill="#ff4d4d" stroke="#c22" stroke-width="1"/><path d="M${cx+x*r} ${ty+y*r-5*k} l2 -4" stroke="#4e7a2a" stroke-width="2"/>`).join('');
+    if(sea==='winter') tree+=`<circle cx="${cx-r*.5}" cy="${ty-r*1.5}" r="2.5" fill="#ff4d4d"/><circle cx="${cx+r*.6}" cy="${ty-r*.8}" r="2.5" fill="#ffd23f"/><circle cx="${cx-r*.9}" cy="${ty-r*.5}" r="2.5" fill="#4fb3ff"/><circle cx="${cx+r*.2}" cy="${ty-r*1.9}" r="2.5" fill="#6fd46a"/>`; }
+  // 벤치, 가로등, 화분, 깃발
+  const bench=x=>`<g transform="translate(${x} ${gy-4})"><rect x="-18" y="-12" width="36" height="5" rx="2" fill="#b07a45"/><rect x="-18" y="-4" width="36" height="5" rx="2" fill="#c58b55"/><rect x="-15" y="1" width="3" height="9" fill="#3d4a52"/><rect x="12" y="1" width="3" height="9" fill="#3d4a52"/></g>`;
+  const lamp=x=>`<g transform="translate(${x} ${gy})"><rect x="-1.5" y="-58" width="3" height="58" fill="#3d4a52"/><path d="M-7 -60 h14 l-3 -9 h-8 z" fill="#3d4a52"/><rect x="-5" y="-58" width="10" height="9" rx="2" fill="#fff2c4"/></g>`;
+  const pot=(x,c)=>`<g transform="translate(${x} ${gy+6})"><path d="M-9 0 h18 l-3 12 h-12 z" fill="#d9774a"/>${sea==='winter'?`<ellipse cx="0" cy="0" rx="10" ry="4" fill="#fff"/>`:`<circle cx="-4" cy="-3" r="4" fill="${c}"/><circle cx="4" cy="-4" r="4" fill="${c}"/><circle cx="0" cy="-7" r="4" fill="#ffe066"/>`}</g>`;
+  const flags=[0,1,2,3,4,5,6,7,8,9,10,11].map(k=>{ const x=14+k*30, y=16+Math.sin(k/11*Math.PI)*14;
+    return `<path d="M${x} ${y} l13 1 l-6 13 z" fill="${['#ff6b6b','#ffd23f','#5cc6ff','#7bd36a','#ff9ecb','#c9a7ff'][k%6]}"/>`; }).join('');
+  let fall='';
+  if(P.petal) for(let k=0;k<14;k++){ const x=(k*53)%W, d=6+(k%5)*1.6;
+    fall+=`<circle cx="${x}" cy="-6" r="${sea==='winter'?2.6:2.2}" fill="${P.petal}" opacity=".9"><animate attributeName="cy" from="-6" to="${H}" dur="${d}s" begin="-${k*.7}s" repeatCount="indefinite"/><animate attributeName="cx" values="${x};${x+12};${x}" dur="${d/2}s" repeatCount="indefinite"/></circle>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="pz-${sea}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sky[0]}"/><stop offset="1" stop-color="${P.sky[1]}"/></linearGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#pz-${sea})"/>
+    <g fill="#fff" opacity=".9"><circle cx="58" cy="52" r="12"/><circle cx="72" cy="46" r="15"/><circle cx="88" cy="53" r="11"/><circle cx="282" cy="40" r="10"/><circle cx="296" cy="34" r="13"/><circle cx="310" cy="41" r="9"/></g>
+    <path d="M0 ${gy-28} Q70 ${gy-58} 140 ${gy-30} T280 ${gy-34} T360 ${gy-40} V${H} H0Z" fill="${P.hill[0]}"/>
+    <path d="M0 ${gy-12} Q90 ${gy-34} 200 ${gy-16} T360 ${gy-20} V${H} H0Z" fill="${P.hill[1]}"/>
+    <rect y="${gy-6}" width="${W}" height="${H}" fill="${P.grass}"/>
+    <path d="M14 ${16} Q180 ${44} 346 ${16}" stroke="#8a6a4a" stroke-width="1.5" fill="none"/>${flags}
+    <ellipse cx="${cx}" cy="${gy+14}" rx="150" ry="26" fill="${sea==='winter'?'#f2f2ee':'#e6dccb'}"/>
+    <ellipse cx="${cx}" cy="${gy+14}" rx="150" ry="26" fill="none" stroke="#c9bba4" stroke-width="3"/>
+    <ellipse cx="${cx}" cy="${gy+14}" rx="100" ry="17" fill="none" stroke="#d6c9b2" stroke-width="2" stroke-dasharray="10 6"/>
+    ${bench(70)}${bench(290)}${lamp(26)}${lamp(334)}
+    <ellipse cx="${cx}" cy="${gy+4}" rx="26" ry="8" fill="#9a8466"/><ellipse cx="${cx}" cy="${gy+1}" rx="22" ry="6" fill="#7a5a3a"/>
+    ${tree}${pot(118,'#ff8fb1')}${pot(242,'#c9a7ff')}${fall}
+  </svg>`;
+}
 function drawFriends(){
   const me=MY||S, sum=treeSum(), goal=TREE.goal||30, pct=Math.min(1,sum/goal), done=sum>=goal, mine=+TREE.drops[NUM]||0;
   const tb= done?'🍎':pct>=.66?'🌳':pct>=.33?'🌿':'🌱';
@@ -1987,7 +2035,7 @@ function drawFriends(){
     return `<div class="fcard">${ch?`<img src="chars/${ch}.png" alt="">`:'<span style="font-size:34px">🧑‍🌾</span>'}<span class="tx"><b>${n}번</b><br>⭐${lv} · ❤️${likeN(n)}</span><button class="${VISIT===n?'':'act'}" onclick="${VIEWER?'viewGo':'visit'}(${n})">${VISIT===n?'구경 중':VIEWER?'구경':'놀러 가기'}</button></div>`; };
   $('body').innerHTML=`
     <div class="h">🌳 우리 반 광장 나무 <small style="color:var(--muted);font-family:inherit">${TREE.round}번째 나무</small></div>
-    <div class="tree"><div class="tb">${tb}</div>
+    <div class="tree"><div class="art">${plazaArt(pct,done)}</div>
       <b>${done?'다 자랐어요! 열매가 주렁주렁 🎉':'다 같이 물을 모아 나무를 키워요'}</b>
       <div class="bar"><span style="width:${Math.round(pct*100)}%"></span></div>
       <div style="color:var(--muted)">💧 ${sum} / ${goal}통${VIEWER?'':` · 내가 준 물 ${mine}통`}${done?' · 물을 준 친구는 황금 씨앗을 받아요':''}</div>
