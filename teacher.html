@@ -207,7 +207,7 @@ function bgmTick(){
 }
 function bgmSet(sea){ if(sea===BGM.sea) return; BGM.sea=sea; BGM.step=0; if(BGM.ctx) BGM.next=BGM.ctx.currentTime+.1; const e=$('bgmS'); if(e) e.textContent=`${SEA_NAME[sea]} 음악${BGM.on?' 나오는 중':''}`; }
 function bgmToggle(){
-  if(!BGM.ctx){ BGM.ctx=new (window.AudioContext||window.webkitAudioContext)(); BGM.master=BGM.ctx.createGain(); BGM.master.gain.value=.6; BGM.master.connect(BGM.ctx.destination); }
+  if(!BGM.ctx){ BGM.ctx=new (window.AudioContext||window.webkitAudioContext)(); BGM.master=BGM.ctx.createGain(); BGM.master.gain.value=1.6; BGM.master.connect(BGM.ctx.destination); }
   BGM.on=!BGM.on;
   if(BGM.on){ BGM.ctx.resume(); BGM.next=BGM.ctx.currentTime+.1; BGM.timer=setInterval(bgmTick,50); }
   else { clearInterval(BGM.timer); BGM.ctx.suspend(); }
