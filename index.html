@@ -1108,12 +1108,12 @@ function openAnimal(k){
   let left=p.x-125, top=p.y+30; if(top+d.offsetHeight>Hh-8) top=p.y-30-d.offsetHeight;
   d.style.left=Math.max(8,Math.min(W-258,left))+'px'; d.style.top=Math.max(8,top)+'px';
 }
-function penSpot(k){ const a=animals[k], P=PENS[penOf(k)]; return {x:Math.max(P.x0+.4,Math.min(P.x1-.4,a.o.position.x)), z:P.z1+.55}; }
+function penSpot(k){ const a=animals[k], P=PENS[penOf(k)]; return {x:P.x0-.55, z:Math.max(P.z0+.5,Math.min(P.z1-.5,a.o.position.z))}; }   // 울타리 왼쪽에서
 function animalJob(k, fn, msg){
   if(!guard()) return; closePop();
   const key='a'+k; if(pendingAt(key)){ toast('🧑‍🌾 그 동물에게 할 일이 이미 있어요'); return; }
   if(!hero){ fn(); return; }
-  JOBS.push({i:key, pos:penSpot(k), face:Math.PI, anim:'interact-right', fn}); if(msg && (JOB||JOBS.length>1)) toast(msg);
+  JOBS.push({i:key, pos:penSpot(k), face:Math.PI/2, anim:'interact-right', fn}); if(msg && (JOB||JOBS.length>1)) toast(msg);
 }
 function feedAnimal(k){ animalJob(k, ()=>feedNow(k), '🌾 순서대로 먹이를 주러 가요'); }
 function takeGift(k){ animalJob(k, ()=>giftNow(k), '🎁 순서대로 선물을 받으러 가요'); }
