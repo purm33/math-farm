@@ -256,7 +256,7 @@ function normalize(raw){
   raw.barn=raw.barn?Object.values(raw.barn):[]; raw.animals=raw.animals?Object.values(raw.animals):['chicken'];
   { const FD=raw.fed||{}; raw.fed=raw.animals.map((_,k)=>FD[k]||0); } if(raw.feed==null) raw.feed=2;
   raw.seeds=Object.assign({carrot:0,tomato:0,pump:0,gold:0},raw.seeds||{});
-  ['coins','water','fert','combo','xp','harvests','right','wrong','stage','unitRight'].forEach(k=>raw[k]=raw[k]||0); raw.plotsN=raw.plotsN||6; raw.master=raw.master||{};
+  ['coins','water','fert','combo','xp','harvests','right','wrong','stage','unitRight'].forEach(k=>raw[k]=raw[k]||0); raw.plotsN=raw.plotsN||6; raw.master=raw.master||{}; raw.vpos=raw.vpos||{};
   return raw;
 }
 function save(){
@@ -356,7 +356,7 @@ const MAT = {
 const SEAS={ground:null, path:null, trees:[], decor:{}, pts:null, cur:'', over:''};
 const SEASONS={
   spring:{name:'봄', icon:'🌸', sky:0xa8dcff, ground:0x8fd47a, path:0xdcc48e, fall:{color:0xffb7d0, n:260, speed:.7, size:.2}, msg:'🌸 봄이에요! 벚꽃이 활짝 폈어요'},
-  summer:{name:'여름', icon:'☀️', sky:0x86ccff, ground:0x5fb54e, path:0xd8c08a, fall:null, msg:'☀️ 여름이에요! 시원한 계곡물이 흘러요'},
+  summer:{name:'여름', icon:'☀️', sky:0x86ccff, ground:0x5fb54e, path:0xd8c08a, fall:{color:0xb9dcff, n:900, speed:11, size:.07, rain:true}, msg:'☀️ 여름이에요! 시원한 계곡물이 흐르고 소나기가 자주 와요'},
   autumn:{name:'가을', icon:'🍁', sky:0xb7d8ef, ground:0xb9b45a, path:0xcfae78, fall:{color:0xe8892e, n:220, speed:.9, size:.24}, msg:'🍁 가을이에요! 단풍이 곱게 물들었어요'},
   winter:{name:'겨울', icon:'❄️', sky:0xcfe3f2, ground:0xeef3f8, path:0xc9ccd2, fall:{color:0xffffff, n:520, speed:1.1, size:.16}, msg:'❄️ 겨울이에요! 하얀 눈이 소복소복'}
 };
@@ -473,7 +473,13 @@ function applySeason(){
     SEAS.pts=new THREE.Points(g,m); SEAS.pts.userData={ph, speed:SS.fall.speed}; SEAS.pts.frustumCulled=false; scene.add(SEAS.pts); }
   drawWorld();
 }
+const raining=()=>SEAS.cur==='summer' && Math.floor(Date.now()/90000)%2===0;
+let wasRain=null;
 function seasonUpdate(dt,t){
+  if(SEAS.cur==='summer'){ const rn=raining(); if(rn!==wasRain){ wasRain=rn; if(SEAS.pts) SEAS.pts.visible=rn;
+      if(rn){ toast('🌧️ 소나기가 내려요!'); } drawWorld(); }
+    if(rn){ scene.background.lerp(new THREE.Color(0x8aa3b8), .05); scene.fog.color.copy(scene.background); hemi.intensity=Math.max(1.1,hemi.intensity-.01); sun.intensity=Math.max(1.2,sun.intensity-.02); } }
+  else wasRain=null;
   streamUpdate(dt);
   const P=SEAS.pts; if(!P) return; const a=P.geometry.attributes.position.array, {ph,speed}=P.userData;
   for(let k=0;k<ph.length;k++){ a[k*3+1]-=speed*dt*(.7+(k%5)*.12); a[k*3]+=Math.sin(t*1.3+ph[k])*dt*.5; a[k*3+2]+=Math.cos(t*.9+ph[k])*dt*.3;
@@ -587,6 +593,7 @@ function pick(e){
   return null;
 }
 function onPick(e){
+  if(BUILD){ buildPick(e); return; }
   { const k=pickAnimal(e); if(k!==null){ selPlot=null; drawWorld(); return openAnimal(k); } }
   const i=pick(e); if(i===null){ closePop(); selPlot=null; drawWorld(); return; }
   if(i===S.plotsN){ selPlot=null; drawWorld(); openPopBuy(); return; }
@@ -950,8 +957,8 @@ const VILLAGE=[ // 단원 순서대로
   {b:'오두막', x:-10.6, z:9.4, r:.5, s:3.2}, {b:'우물', x:-3.6, z:9.2, r:-.4, s:2.2},
   {b:'목공소', x:-12, z:13, r:.9, s:3.6}, {b:'대장간', x:-2.6, z:12.8, r:-.7, s:3.4},
   {b:'시장', x:-11.4, z:16.6, r:.6, s:3.8}, {b:'물레방아', x:1.6, z:8.4, r:-.3, s:3.4},
-  {b:'풍차', x:5.6, z:11.6, r:-.6, s:4.6}, {b:'여관', x:-2.6, z:16.6, r:-.5, s:3.8},
-  {b:'교회', x:1.8, z:15.2, r:-.8, s:3.8}, {b:'망루', x:-15.6, z:10.6, r:.8, s:4.2},
+  {b:'풍차', x:5.6, z:11.6, r:-.6, s:4.6}, {b:'숙소', x:-2.6, z:16.6, r:-.5, s:3.8},
+  {b:'마을 회관', x:1.8, z:15.2, r:-.8, s:3.8}, {b:'망루', x:-15.6, z:10.6, r:.8, s:4.2},
   {b:'광산', x:8.6, z:16.2, r:-.9, s:3.8}, {b:'성', x:-7, z:20.5, r:0, s:6.2} ];
 const VLIB={}; let villageReady=false; const vObjs=[]; let builtStage=-1;
 const shortUnit=U=>U.t.replace('학기 ','-').replace('단원','');
@@ -961,8 +968,11 @@ async function loadVillage(){
     villageReady=true; if(worldReady) buildVillage(); }catch(e){ console.error(e); }
 }
 function vPlace(name, size){ LIB['__v']=VLIB[name]; const o=place('__v', size); delete LIB['__v']; return o; }
+const isPV=()=>typeof PREVIEW!=='undefined'&&PREVIEW;
+function vInfo(k){ const p=((S&&S.vpos)||{})[k]; return p? Object.assign({},VILLAGE[k],p) : VILLAGE[k]; }
+function vTokens(){ const T=MY||S; if(!T) return []; const L=[]; for(let k=0;k<=(T.stage||0);k++) if(!(T.vpos||{})[k]) L.push(k); return L; }
 function makeVillageObj(k){
-  const V=VILLAGE[k], o=vPlace('V'+k, V.s); o.position.set(V.x,0,V.z); o.rotation.y=V.r;
+  const V=vInfo(k), o=vPlace('V'+k, V.s); o.position.set(V.x,0,V.z); o.rotation.y=V.r;
   const sign=sprite(`${shortUnit(UNITS[k])} ${V.b}`,'rgba(255,250,240,.95)','#2f2a22',200); sign.scale.multiplyScalar(.8); sign.position.set(V.x,V.s*.95+.6,V.z);
   return {o, sign};
 }
@@ -970,14 +980,15 @@ function buildVillage(upto){
   if(!villageReady||!worldReady||!S) return;
   const st= upto!=null? upto : (S.stage||0);
   vObjs.forEach(v=>{ if(v){ scene.remove(v.o); scene.remove(v.sign); } }); vObjs.length=0;
-  for(let k=0;k<=st;k++){ const v=makeVillageObj(k); scene.add(v.o); scene.add(v.sign); vObjs[k]=v; }
+  if(isPV()){ S.vpos=S.vpos||{}; for(let k=0;k<=st;k++) if(!S.vpos[k]) S.vpos[k]={x:VILLAGE[k].x,z:VILLAGE[k].z,r:VILLAGE[k].r}; }
+  for(let k=0;k<=st;k++){ if(!(S.vpos||{})[k]) continue; const v=makeVillageObj(k); scene.add(v.o); scene.add(v.sign); vObjs[k]=v; }
   builtStage=st;
 }
 // 카메라 부드럽게 옮기기
 let CAMGOAL=null;
 function camTween(dt){ if(!CAMGOAL) return; const a=Math.min(1,dt*2.2); let done=true;
   ['tx','tz','zoom'].forEach(k=>{ const d=CAMGOAL[k]-CAMV[k]; CAMV[k]+=d*a; if(Math.abs(d)>.02) done=false; }); applyCam(); if(done) CAMGOAL=null; }
-function viewVillage(){ closePop(); CAMGOAL={tx:-5, tz:13.5, zoom:1.15}; }
+function viewVillage(){ closePop(); CAMGOAL={tx:-5, tz:13.5, zoom:1.15}; if(!VISIT && !BUILD && vTokens().length && canAct()) setTimeout(()=>openBuildBar(),300); }
 // 레벨업: 다리를 건너가 새 건물 세우기
 let cutting=false;
 function setStage(k){
@@ -987,13 +998,16 @@ function setStage(k){
   T.stage=k; T.unitRight=0; if(!VISIT) save();
   if(VISIT){ toast(`📘 선생님이 ${UNITS[k].t}을(를) 열었어요! 내 농장으로 가 보세요`); return; }
   drawTop(); if(tab==='q'){ cur=null; drawSide(); }
-  if(k>prev && worldReady && hero && villageReady && builtStage===prev) levelUpScene(prev,k);
+  if(k>prev && isPV() && worldReady && hero && villageReady && builtStage===prev) levelUpScene(prev,k);
+  else if(k>prev && !isPV()){ buildVillage(); applySeason(); drawWorld(); heroCheer();
+    toast(`🎉 레벨 ${k+1}! ${UNITS[k].t} '${UNITS[k].n}' · 🎁 '${VILLAGE[k].b}' 건축권을 받았어요! 🏘️ 마을에서 원하는 곳에 지어요`); }
   else { buildVillage(); applySeason(); drawWorld(); if(k>prev) toast(`🎉 레벨 ${k+1}! ${UNITS[k].t} '${UNITS[k].n}'`); }
 }
 function levelUpScene(prev,k){
   if(k-1>prev) buildVillage(k-1);                    // 여러 단원을 한꺼번에 열면 앞 건물은 바로
   cutting=true; JOBS.length=0; closePop();
-  const V=VILLAGE[k], U=UNITS[k], BZ=STREAM_Z;
+  if(isPV()){ S.vpos=S.vpos||{}; S.vpos[k]={x:VILLAGE[k].x,z:VILLAGE[k].z,r:VILLAGE[k].r}; }
+  const V=vInfo(k), U=UNITS[k], BZ=STREAM_Z;
   CAMGOAL={tx:(V.x-7)/2, tz:Math.max(7.5,V.z-1.5), zoom:1.02};
   toast(`📘 선생님이 ${U.t} '${U.n}'을(를) 열었어요! 다리 건너 마을로 가요`);
   let scaf=null;
@@ -1013,6 +1027,68 @@ function levelUpScene(prev,k){
   step({x:-7, z:BZ+1.9}, {walk:3.2});
   step({x:-7, z:BZ-1.9}, {fn:()=>{ cutting=false; CAMGOAL=Object.assign({},CAM0); }});
 }
+
+/* ================== 건축권으로 직접 짓기 ================== */
+let BUILD=null;   // {k, pos, ghost}
+function goBuild(){ if(VISIT) goHome(); viewVillage(); setTimeout(openBuildBar,400); }
+function openBuildBar(k){
+  const L=vTokens(); closeBuild(true); if(!L.length){ toast('🏗️ 지금은 지을 건물이 없어요. 다음 단원이 열리면 건축권이 생겨요'); return; }
+  if(!canAct()){ toast('🔒 농장 문이 열렸을 때 지을 수 있어요'); return; }
+  BUILD={k: k!=null&&L.includes(k)?k:L[0], pos:null, ghost:null, r:VILLAGE[L[0]].r};
+  drawBuildBar(); CAMGOAL={tx:-5, tz:13.5, zoom:1.15};
+}
+function drawBuildBar(){
+  let b=$('buildBar'); if(!b){ b=document.createElement('div'); b.id='buildBar'; b.className='visit'; b.style.top='62px'; $('scene').appendChild(b); }
+  const L=vTokens(), V=VILLAGE[BUILD.k];
+  b.innerHTML=`🏗️ <select id="bSel" style="font-family:Jua;font-size:17px;border-radius:10px;padding:3px 6px">${L.map(k=>`<option value="${k}" ${k===BUILD.k?'selected':''}>${shortUnit(UNITS[k])} ${VILLAGE[k].b}</option>`).join('')}</select>
+    ${BUILD.pos? (BUILD.ok? `<button class="sk" onclick="buildTurn()">↻ 돌리기</button><button class="hm" onclick="buildGo()">✅ 여기에 짓기</button>` : `<span style="color:#d9483b">여기는 지을 수 없어요</span>`) : `<span style="font-size:16px">개울 건너 빈 땅을 눌러 자리를 골라요</span>`}
+    <button class="lk" onclick="closeBuild()">✕</button>`;
+  $('bSel').onchange=e=>{ BUILD.k=+e.target.value; BUILD.r=VILLAGE[BUILD.k].r; if(BUILD.pos) buildGhost(); drawBuildBar(); };
+}
+function closeBuild(keep){ if(BUILD&&BUILD.ghost) scene.remove(BUILD.ghost); BUILD=null; const b=$('buildBar'); if(b) b.remove(); }
+function buildOK(k,x,z){
+  const s=VILLAGE[k].s;
+  if(z<STREAM_Z+1.2+s*.35 || z>23 || x<-19 || x>15) return false;
+  if(Math.abs(x+7)<1.2+s*.4 && z<STREAM_Z+4.5) return false;          // 다리 앞 길은 비워 두기
+  for(const [j,p] of Object.entries(S.vpos||{})){ if(+j===k) continue; const d=Math.hypot(p.x-x,p.z-z); if(d<(s+VILLAGE[j].s)*.4) return false; }
+  return true;
+}
+function buildGhost(){
+  if(BUILD.ghost) scene.remove(BUILD.ghost);
+  const V=VILLAGE[BUILD.k], g=vPlace('V'+BUILD.k, V.s); BUILD.ok=buildOK(BUILD.k,BUILD.pos.x,BUILD.pos.z);
+  g.traverse(m=>{ if(m.isMesh){ m.material=m.material.clone(); m.material.transparent=true; m.material.opacity=.55; m.castShadow=false; if(!BUILD.ok) m.material.color.setHex(0xff6b6b); } });
+  g.position.set(BUILD.pos.x,0,BUILD.pos.z); g.rotation.y=BUILD.r; scene.add(g); BUILD.ghost=g;
+}
+function buildPick(e){
+  const r=R.domElement.getBoundingClientRect(); mouse.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(mouse, cam); if(!ray.ray.intersectPlane(groundPlane, hitPt)) return;
+  BUILD.pos={x:Math.round(hitPt.x*5)/5, z:Math.round(hitPt.z*5)/5}; buildGhost(); drawBuildBar();
+}
+function buildTurn(){ if(!BUILD) return; BUILD.r+=Math.PI/4; if(BUILD.ghost) BUILD.ghost.rotation.y=BUILD.r; }
+function buildGo(){
+  if(!BUILD||!BUILD.pos||!BUILD.ok) return; if(!guard()) return;
+  const k=BUILD.k, pos={x:BUILD.pos.x, z:BUILD.pos.z, r:BUILD.r}; closeBuild(); buildAt(k,pos);
+}
+function buildAt(k,pos){
+  const V=Object.assign({},VILLAGE[k],pos), BZ=STREAM_Z, done=()=>{ S.vpos=S.vpos||{}; S.vpos[k]=pos; save(); };
+  if(!hero||cutting){ done(); buildVillage(); return; }
+  cutting=true; JOBS.length=0; closePop();
+  CAMGOAL={tx:(V.x-7)/2, tz:Math.max(7.5,V.z-1.5), zoom:1.02};
+  let site=null; const stageObj=n=>{ if(site) scene.remove(site); site=vPlace('Stage'+n, V.s*.85); site.position.set(V.x,0,V.z); site.rotation.y=V.r; scene.add(site); };
+  const step=(p,extra)=>JOBS.push(Object.assign({i:'bd'+JOBS.length+Math.random(), pos:p, anim:null, at:0, dur:.01, fn:()=>{}, walk:3.2}, extra||{}));
+  const bx=V.x+(V.x<-7?1:-1)*(V.s*.45+.4), bz=V.z-V.s*.35, face=Math.atan2(V.x-bx, V.z-bz);
+  step({x:-7, z:BZ-1.9}); step({x:-7, z:BZ+1.9});
+  step({x:bx, z:bz}, {fn:()=>{ stageObj('A'); fxAtPos({x:V.x,z:V.z},'🪵'); }});
+  ['B','C',null].forEach((n,j)=>step({x:bx, z:bz}, {anim:'interact-right', face, at:.6, dur:1.3, fn:()=>{ fxAtPos({x:V.x+rand(-10,10)/10, z:V.z},['🔨','🪚','✨'][j]); if(n) stageObj(n); }}));
+  step({x:bx, z:bz}, {anim:'emote-yes', face:0, at:.2, dur:2.2, fn:()=>{
+    if(site) scene.remove(site); done();
+    if(vObjs[k]){ scene.remove(vObjs[k].o); scene.remove(vObjs[k].sign); }
+    const v=makeVillageObj(k); vObjs[k]=v; scene.add(v.o); scene.add(v.sign); v.o.scale.setScalar(.01); popIn.push({o:v.o, t:0});
+    ['🎉','⭐','🎊','✨','🎉'].forEach((e,j)=>setTimeout(()=>fxAtPos({x:V.x+rand(-15,15)/10, z:V.z+rand(-10,10)/10},e), j*150));
+    toast(`🎉 마을에 ${V.b}이(가) 생겼어요!`); if(tab==='q'){ cur=null; drawSide(); } }});
+  step({x:-7, z:BZ+1.9}); step({x:-7, z:BZ-1.9}, {fn:()=>{ cutting=false; CAMGOAL=Object.assign({},CAM0); if(vTokens().length) setTimeout(()=>toast('🏗️ 아직 지을 건물이 더 있어요! 🏘️ 마을 버튼을 눌러요'),800); }});
+}
+
 const popIn=[];
 function popUpdate(dt){ for(let k=popIn.length-1;k>=0;k--){ const p=popIn[k]; p.t+=dt; const x=Math.min(1,p.t/.6), e=1+Math.sin(x*Math.PI)*.18*(1-x);
   p.o.scale.setScalar(Math.max(.01,x*e)); if(x>=1){ p.o.scale.setScalar(1); popIn.splice(k,1); } } }
@@ -1223,8 +1299,9 @@ function drawQ(){
   const st=S.stage||0, U=UNITS[st];
   $('body').innerHTML=`<div class="unitbox"><div class="ut">📘 ${U.t} · ${U.n}</div>
       <div class="ub"><span style="width:${Math.min(100,(S.unitRight||0)/UNIT_GOAL*100)}%"></span></div>
-      <div class="hint">${(S.master||{})[st]?`🏅 이 단원 마스터! (${S.unitRight||0}문제 맞힘) 계속 풀며 물과 씨앗을 모아요`:`이 단원 문제 ${S.unitRight||0}/${UNIT_GOAL} 맞히면 🏅 <b>단원 마스터</b> + 황금 씨앗!`}<br>다음 단원은 선생님이 열어 주면 다리 건너 마을에 새 건물이 생겨요 🌉</div>
+      <div class="hint">${(S.master||{})[st]?`🏅 이 단원 마스터! (${S.unitRight||0}문제 맞힘) 계속 풀며 물과 씨앗을 모아요`:`이 단원 문제 ${S.unitRight||0}/${UNIT_GOAL} 맞히면 🏅 <b>단원 마스터</b> + 황금 씨앗!`}<br>다음 단원이 열리면 🎁 건축권을 받아 마을에 직접 지어요 🌉</div>
       <div class="umap">${UNITS.map((u,k)=>`<span class="${k<st?'done':k===st?'now':''}" title="${u.t} ${u.n}">${(S.master||{})[k]?'🏅':k+1>6?k-5:k+1}</span>`).join('')}</div></div>
+    ${!VISIT&&vTokens().length?`<button class="wk" style="width:100%;margin-bottom:10px;background:#e6f4dd;border-color:#9fd18a" onclick="goBuild()">🏗️ 지을 건물이 있어요! <b>${vTokens().map(k=>VILLAGE[k].b).join(', ')}</b><small>🏘️ 마을로 가서 원하는 자리에 지어요</small></button>`:''}
     ${drawWork()}
     <div class="pickq">
     ${GEO.has(st)?`<p style="margin:0 0 8px;color:var(--ink)">📐 도형 단원은 교과서로 공부해요.<br>그동안 <b>앞에서 배운 계산 단원 복습</b> 문제가 나와요!</p>`:''}
@@ -1436,7 +1513,7 @@ function resetFarmObjs(){
   if(pet){ scene.remove(pet.o); pet=null; }
   plotObjs.forEach(po=>po.key='~'); builtLv=0; closePop();
 }
-function refreshFarm(){ resetFarmObjs(); cutting=false; buildVillage(); applySeason(); if(!S.char && hero){ scene.remove(hero.o); hero=null; } drawWorld(); syncAnimals(); heroSpawn(); petSync(); drawTop(); resetCam(); }
+function refreshFarm(){ closeBuild(); resetFarmObjs(); cutting=false; buildVillage(); applySeason(); if(!S.char && hero){ scene.remove(hero.o); hero=null; } drawWorld(); syncAnimals(); heroSpawn(); petSync(); drawTop(); resetCam(); }
 function visit(n){
   if(!worldReady || !FR[n]) return;
   if(!MY) MY=S;
@@ -1542,7 +1619,7 @@ function drawFriends(){
     <div class="flist">${nums.map(card).join('')}</div>`;
 }
 
-Object.assign(window,{visitStep,viewGo,pvGo,pvTour,openStickers,giveSticker,feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
+Object.assign(window,{goBuild,openBuildBar,closeBuild,buildTurn,buildGo,visitStep,viewGo,pvGo,pvTour,openStickers,giveSticker,feedAnimal,takeGift,visit,goHome,likeFriend,treeWater,treeClaim,openPicker,plant,water,fertilize,harvest,buyPlot,closePop,logout});
 window.__t={screenOf, get S(){return S}, after, drawTop};
 const modelsP=loadModels(); modelsP.then(loadVillage);
 function startWorld(){ modelsP.then(()=>{ const l=$('loading'); if(l) l.remove(); initWorld(); }).catch(e=>{ $('loading').textContent='농장을 불러오지 못했어요 😢 새로고침해 주세요'; console.error(e); }); }
