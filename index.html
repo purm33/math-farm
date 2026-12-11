@@ -300,7 +300,7 @@ let R, scene, cam, hemi, sun;
 const LIB = {};
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 const PLOT_W = 2.4, PLOT_D = 1.8;
-const plotPos = i => ({ x: -5.1 + (i % 4) * 3.4, z: -2.1 + Math.floor(i / 4) * 2.6 });   // 밭 사이에 길이 생기도록 간격을 넓힘
+const plotPos = i => ({ x: -4.0 + (i % 4) * 3.4, z: -2.1 + Math.floor(i / 4) * 2.6 });   // 밭 사이에 길이 생기도록 간격을 넓힘
 const plotObjs = [];      // 밭마다 {g, soil, furrows, crop, mark, ghost, key}
 let selPlot = null, worldReady = false, builtLv = 0;
 const buildings = {};
@@ -453,7 +453,7 @@ function stoneTex(ry){ const c=document.createElement('canvas'); c.width=256; c.
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(1,ry); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t; }
 // 풀·꽃을 둘 수 없는 곳(밭, 우리, 길, 계곡, 집)
 function blocked(x,z){
-  if(x>-7.6&&x<8.4&&z>-3.4&&z<3.2) return true;          // 밭
+  if(x>-5.8&&x<9.2&&z>-3.4&&z<3.2) return true;          // 밭
   if(PENS.some(p=>x>p.x0-.5&&x<p.x1+.5&&z>p.z0-.5&&z<p.z1+.5)) return true;
   if(Math.abs(x+7)<1.5) return true;                      // 길
   if(Math.abs(z-STREAM_Z)<1.5) return true;               // 계곡
@@ -662,7 +662,7 @@ function initWorld(){
   worldReady = true; drawWorld(); syncAnimals(); loop(); buildVillage(); setTimeout(()=>toast(SEASONS[seasonNow()].msg),1200); if(S&&S.char&&!HEROES.some(h=>h[0]===S.char)) S.char=''; if(S&&S.char) heroSpawn(); else if(S&&!VIEWER) openPicker(true);
 }
 /* ---------- 화면 이동 (버튼·끌기·휠·두 손가락) ---------- */
-const CAM0={tx:-1.4, tz:-1.1, zoom:1.08, yaw:0, tilt:Math.atan2(13.5,16.3)};
+const CAM0={tx:-.9, tz:-1.1, zoom:1.08, yaw:0, tilt:Math.atan2(13.5,16.3)};
 let ROTMODE=false;
 const CAMV=Object.assign({},CAM0);
 function applyCam(){
@@ -905,7 +905,7 @@ function heroRoute(){
   if(!hero||!hero.target) return; const R=plotRects(), a={x:hero.o.position.x,z:hero.o.position.z}, b=hero.target;
   hero.path=[]; if(!R.length || segFree(a,b,R)) return;
   // 밭 둘레 길(가로·세로 통로)이 만나는 점들
-  const xs=[-6.8,-3.4,0,3.4,6.8], zs=[-3.4,-.8,1.8,4.2];   // 밭 사이 길의 가운데
+  const xs=[-5.7,-2.3,1.1,4.5,7.9], zs=[-3.4,-.8,1.8,4.2];   // 밭 사이 길의 가운데
   const N=[a]; xs.forEach(x=>zs.forEach(z=>N.push({x,z}))); N.push(b);
   const n=N.length, dist=Array(n).fill(1e9), prev=Array(n).fill(-1), done=Array(n).fill(false); dist[0]=0;
   for(let it=0;it<n;it++){ let u=-1; for(let k=0;k<n;k++) if(!done[k]&&(u<0||dist[k]<dist[u])) u=k; if(u<0||dist[u]>=1e9) break; done[u]=true; if(u===n-1) break;
