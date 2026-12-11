@@ -369,6 +369,34 @@ const SEASONS={
   winter:{name:'겨울', icon:'❄️', sky:0xcfe3f2, ground:0xeef3f8, path:0xc9ccd2, fall:{color:0xffffff, n:520, speed:1.1, size:.16}, msg:'❄️ 겨울이에요! 하얀 눈이 소복소복'}
 };
 function seasonNow(){ if(SEAS.over) return SEAS.over; return UNITS[(S&&S.stage)||0].sea; }
+function seasonSub(){ if(SEAS.over) return SEAS.overSub??1; return ((S&&S.stage)||0)%3; }
+const MOOD={
+  spring:[
+    {name:'이른 봄', msg:'🌱 이른 봄이에요! 벚나무에 꽃봉오리가 맺히고 노란 개나리가 피었어요', sky:0xb9e2ff, ground:0x9fd67c,
+      round:[[0xffd6e4,0x9fd67a,0xffe8ef],[0xa9d98a,0xffd1df,0x8fcf6e]], flowers:[0xffe066,0xfff1a0,0xffd23f,0xffffff,0xffe066], fall:{n:50, color:0xffe0ea}},
+    {name:'봄', msg:'🌸 봄이 한창이에요! 벚꽃이 활짝 폈어요'},
+    {name:'늦봄', msg:'🌸 늦봄이에요! 꽃비가 흩날리고 새잎이 돋아요', ground:0x86cf6c,
+      round:[[0xffc4d8,0x8fd16a,0xffd8e5],[0x7cc35d,0xffb7cf,0x96d473]], fall:{n:700, size:.22}}],
+  summer:[
+    {name:'초여름', msg:'☀️ 초여름이에요! 수국이 피고 소나기가 가끔 와요', sky:0x95d4ff, rain:[60,180],
+      flowers:[0x8fb8ff,0xb7a6ff,0xff9ecb,0x9fd2ff,0xc9a7ff]},
+    {name:'장마', msg:'🌧️ 장마철이에요! 비가 자주 오고, 비가 그치면 무지개가 떠요', sky:0x9cc6e6, rain:[120,180], show:['rainbow']},
+    {name:'한여름', msg:'🌻 한여름이에요! 해바라기가 쑥쑥, 밤에는 반딧불이가 반짝여요', sky:0x7cc8ff, rain:[60,180], show:['sunflower','firefly'],
+      round:[[0x3f9e3f,0x52b04a,0x348a38],[0x48a845,0x5cba52,0x3c943c]]}],
+  autumn:[
+    {name:'초가을', msg:'🌼 초가을이에요! 코스모스가 하늘하늘, 나뭇잎이 노랗게 물들기 시작해요', sky:0xa9d8f5, ground:0xa9c062,
+      round:[[0x9cc45a,0xe8c43a,0x7db34e],[0xf2c94c,0xa6c95a,0xe0b13a]], flowers:[0xff9ecb,0xffffff,0xd97bd0,0xff7aa2,0xffc4e0], fall:{n:60, color:0xf2c94c}},
+    {name:'가을', msg:'🍁 단풍이 한창이에요! 허수아비가 밭을 지켜요', show:['scarecrow']},
+    {name:'늦가을', msg:'🍂 늦가을이에요! 낙엽이 수북이 쌓였어요', sky:0xc4d3df, ground:0xb3a15a, sparse:true, show:['leaves'],
+      round:[[0xa85a2a,0xc77a35,0x8e4c26],[0xb8742f,0x9a5a2e,0xd08a3e]], flowers:[0xc9853e,0xe0b13a,0xd9583b,0xb5652e,0xf0c070], fall:{n:420, color:0xb5652e, size:.26}}],
+  winter:[
+    {name:'첫눈', msg:'❄️ 첫눈이 내려요! 땅에 눈이 살짝 쌓였어요', sky:0xc6dbea, ground:0xd2e2cc, grass:true, noSnowman:true,
+      round:[[0x6fae5a,0xeef4f8,0x5e9e50],[0xeef4f8,0x7ab865,0xdfeaf2]], fall:{n:180, size:.12}, treeWhite:.3},
+    {name:'함박눈', msg:'☃️ 함박눈이 펑펑! 반짝이 전구가 켜졌어요', show:['lights'], fall:{n:950, size:.2, speed:1.4}},
+    {name:'겨울 끝', msg:'🌸 겨울이 끝나가요! 눈이 녹고 매화 봉오리가 맺혔어요', sky:0xc9e2f2, ground:0xdfe9e1, grass:true,
+      round:[[0xf5f9fc,0xffc4d8,0xe9f1f8],[0xffd6e4,0xeef4f8,0xffbfd3]], fall:{n:40, size:.12}, treeWhite:.35}]
+};
+const moodNow=()=>MOOD[seasonNow()][seasonSub()]||{};
 
 /* ---------- 둥근 나무(벚나무·단풍나무)와 계곡 ---------- */
 const ROUND_COL={ spring:[[0xffb7cf,0xffd1e1,0xff9ec4],[0xffc4d8,0xffe0ea,0xffadc9]],
@@ -387,8 +415,8 @@ function buildRoundTrees(){
     g.position.set(x,0,z); g.scale.setScalar(sc*1.25); g.rotation.y=k; scene.add(g); SEAS.round.push({g,blobs,k}); });
 }
 function paintRoundTrees(id){
-  const sets=ROUND_COL[id];
-  SEAS.round.forEach(({blobs,k})=>{ const pal=sets[k%sets.length]; blobs.forEach((m,j)=>{ m.material.color.setHex(pal[j%pal.length]);
+  const MD=moodNow(), sets=MD.round||ROUND_COL[id];
+  SEAS.round.forEach(({blobs,k})=>{ const pal=sets[k%sets.length]; blobs.forEach((m,j)=>{ m.material.color.setHex(pal[j%pal.length]); m.visible=!(MD.sparse&&j%3===1&&j>0);
     m.material.emissive.setHex(id==='spring'?0xff9ec4:id==='winter'?0xdfefff:0); m.material.emissiveIntensity=id==='spring'?.12:id==='winter'?.18:0; }); });
 }
 const STREAM_Z=5.55;
@@ -494,11 +522,11 @@ function clearVillageDecor(){
 }
 function paintMeadow(id){ const m=SEAS.meadow; if(!m) return;
   const gc={spring:[.26,.6,.33], summer:[.29,.6,.27], autumn:[.11,.55,.36], winter:[.55,.1,.9]}[id];
-  m.grass.visible=id!=='winter';
+  const MD=moodNow(); m.grass.visible=id!=='winter'||!!MD.grass;
   for(let k=0;k<m.grass.count;k++) m.grass.setColorAt(k,new THREE.Color().setHSL(gc[0]+(k%7)*.008,gc[1],gc[2]+((k*37)%11)*.012));
   m.grass.instanceColor.needsUpdate=true;
   m.fl.visible=id!=='winter';
-  if(id!=='winter'){ const pal=FLOWER_COL[id]; for(let k=0;k<m.fl.count;k++) m.fl.setColorAt(k,new THREE.Color(pal[m.kinds[k]])); m.fl.instanceColor.needsUpdate=true; }
+  if(id!=='winter'){ const pal=MD.flowers||FLOWER_COL[id]; for(let k=0;k<m.fl.count;k++) m.fl.setColorAt(k,new THREE.Color(pal[m.kinds[k]])); m.fl.instanceColor.needsUpdate=true; }
 }
 // 벤치·우편함·가로등
 function buildProps(){
@@ -561,8 +589,56 @@ function critterUpdate(dt,t){
   // 가로등: 저녁·밤에 켜기
   if(SEAS.lamps){ const h=new Date(now()).getHours(), on=!(h>=6&&h<17)||rain; SEAS.lamps.forEach(m=>m.emissiveIntensity=on?2.2:.25); }
 }
+const MOODX={};
+function buildMoodDecor(){
+  const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.85},o||{}));
+  const sh=g=>{ g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; } }); scene.add(g); g.visible=false; return g; };
+  // 🌈 무지개 (장마철, 비가 그치면)
+  { const g=new THREE.Group(); [0xff5a5a,0xff9f40,0xffe14d,0x6fd46a,0x4fb3ff,0x5a6dff,0xb06bff].forEach((c,k)=>{
+      const t=new THREE.Mesh(new THREE.TorusGeometry(7.5-k*.3,.16,6,60,Math.PI), new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:.5, depthWrite:false, fog:false})); g.add(t); });
+    g.position.set(2,-1.2,-14.5); scene.add(g); g.visible=false; MOODX.rainbow=g; }
+  // 🌻 해바라기
+  { const g=new THREE.Group(); for(let k=0;k<8;k++){ const f=new THREE.Group(), h=1.3+Math.random()*.5;
+      const st=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,h,6),M(0x4e9a3a)); st.position.y=h/2; f.add(st);
+      const lf=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),M(0x5fae45)); lf.scale.set(1.4,.25,.7); lf.position.set(.12,h*.5,0); f.add(lf);
+      const hd=new THREE.Group(); hd.position.y=h; hd.rotation.x=-.35;
+      const pet=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.05,14),M(0xffcf2e)); pet.rotation.x=Math.PI/2; hd.add(pet);
+      const ct=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.08,12),M(0x6b3f1d)); ct.rotation.x=Math.PI/2; ct.position.z=.03; hd.add(ct); f.add(hd);
+      f.position.set(3+k*.72,0,-8.9+(k%2)*.35); f.rotation.y=(Math.random()-.5)*.4; g.add(f); }
+    MOODX.sunflower=sh(g); }
+  // ✨ 반딧불이 (한여름 저녁·밤)
+  { const n=40, pos=new Float32Array(n*3); for(let k=0;k<n;k++){ pos[k*3]=Math.random()*36-20; pos[k*3+1]=.4+Math.random()*1.6; pos[k*3+2]=Math.random()*26-14; }
+    const gg=new THREE.BufferGeometry(); gg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    const p=new THREE.Points(gg,new THREE.PointsMaterial({color:0xeaff7a,size:.22,transparent:true,opacity:.9,depthWrite:false,fog:false})); p.userData.base=pos.slice(); scene.add(p); p.visible=false; MOODX.firefly=p; }
+  // 허수아비
+  { const g=new THREE.Group(), wood=M(0x9a6b3c);
+    const p=new THREE.Mesh(new THREE.BoxGeometry(.12,1.9,.12),wood); p.position.y=.95; g.add(p);
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(1.4,.1,.1),wood); arm.position.y=1.35; g.add(arm);
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.36,.7,8),M(0x4f7fc9)); body.position.y=1.2; g.add(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),M(0xf2deb0)); head.position.y=1.78; g.add(head);
+    const hat=new THREE.Mesh(new THREE.ConeGeometry(.42,.3,12),M(0xd9b45a)); hat.position.y=2.02; g.add(hat);
+    [-.65,.65].forEach(x=>{ const s=new THREE.Mesh(new THREE.ConeGeometry(.08,.22,6),M(0xe8cf7a)); s.position.set(x*1.12,1.35,0); s.rotation.z=x>0?-Math.PI/2:Math.PI/2; g.add(s); });
+    g.position.set(-11,0,-3); g.rotation.y=.6; MOODX.scarecrow=sh(g); }
+  // 늦가을 낙엽 더미
+  { const g=new THREE.Group(); [[0xc4652a,-10.5,-7],[0xd9902e,15.5,-2],[0xb5652e,-12.6,6.6],[0xe0a03a,9,-10.5],[0xc77a35,-4.5,-10.6],[0xd08a3e,16.4,3.6],[0xb8742f,1.2,-10.6]].forEach(([c,x,z])=>{
+      const m=new THREE.Mesh(new THREE.SphereGeometry(1,14,8),M(c,{roughness:1})); m.scale.set(1.1,.3,.9); m.position.set(x,.02,z); m.receiveShadow=true; g.add(m); });
+    scene.add(g); g.visible=false; MOODX.leaves=g; }
+  // 반짝이 전구 (둥근 나무에)
+  { const g=new THREE.Group(), cols=[0xff4d4d,0xffd23f,0x4fb3ff,0x6fd46a,0xff7ad1], mats=cols.map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:1.4}));
+    const bulb=new THREE.SphereGeometry(.1,8,6), V=new THREE.Vector3();
+    SEAS.round.forEach(({g:tg,blobs})=>{ tg.updateMatrixWorld(true); blobs.forEach((b,j)=>{ for(let k=0;k<6;k++){ V.set(Math.random()-.5,Math.random()*.8,Math.random()-.5).normalize().multiplyScalar(b.geometry.parameters.radius*1.02).add(b.position);
+        const m=new THREE.Mesh(bulb,mats[(j*4+k)%mats.length]); tg.localToWorld(m.position.copy(V)); g.add(m); } }); });
+    scene.add(g); g.visible=false; g.userData.mats=mats; MOODX.lights=g; }
+}
+function moodUpdate(t){
+  const rb=MOODX.rainbow; if(rb) rb.visible=SEAS.cur==='summer'&&SEAS.sub===1&&!raining();
+  const ff=MOODX.firefly; if(ff){ const h=new Date(now()).getHours(); ff.visible=SEAS.cur==='summer'&&SEAS.sub===2&&(h>=17||h<6);
+    if(ff.visible){ const a=ff.geometry.attributes.position.array, b=ff.userData.base; for(let k=0;k<a.length;k+=3){ a[k]=b[k]+Math.sin(t*.7+k)*.5; a[k+1]=b[k+1]+Math.sin(t*1.1+k*.3)*.25; a[k+2]=b[k+2]+Math.cos(t*.6+k)*.5; }
+      ff.geometry.attributes.position.needsUpdate=true; ff.material.opacity=.55+.45*Math.sin(t*3); } }
+  const L=MOODX.lights; if(L&&L.visible) L.userData.mats.forEach((m,k)=>m.emissiveIntensity=.6+1.2*(Math.sin(t*2.2+k*1.3)>0?1:0));
+}
 function buildSeasonDecor(){
-  buildRoundTrees(); buildStream(); buildMeadow(); buildProps(); buildCritters();
+  buildRoundTrees(); buildStream(); buildMeadow(); buildProps(); buildCritters(); buildMoodDecor();
   // 봄·여름: 꽃과 풀
   const fl=new THREE.Group(); const spots=[[-10,3.6],[-9,-3],[-3.5,-9.5],[1,-9.2],[7,3.8],[16.5,4.5],[11,-9.6],[-12,-8],[3,-10],[-6,-11],[16.8,-2],[-11.5,2]];
   spots.forEach(([x,z],k)=>{ const n=['Flower_1','Flower_2','Grass_1','Grass_2'][k%4]; if(!LIB[n]) return; const o=place(n, n.startsWith('Flower')?.9:.8); o.position.set(x,0,z); o.rotation.y=k; fl.add(o); });
@@ -580,7 +656,7 @@ function buildSeasonDecor(){
     const nose=new THREE.Mesh(new THREE.ConeGeometry(.07,.32,10),carrotM); nose.rotation.x=Math.PI/2; nose.position.set(0,1.27,.45);
     const e1=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),blackM); e1.position.set(-.13,1.38,.37); const e2=e1.clone(); e2.position.x=.13;
     const hat=new THREE.Mesh(new THREE.CylinderGeometry(.26,.3,.36,16),new THREE.MeshStandardMaterial({color:0xd9483b})); hat.position.y=1.72;
-    [b1,b2,nose,e1,e2,hat].forEach(m=>{ m.castShadow=true; g.add(m); }); g.position.set(x,0,z); g.scale.setScalar(sc); g.rotation.y=ry; wi.add(g); };
+    [b1,b2,nose,e1,e2,hat].forEach(m=>{ m.castShadow=true; g.add(m); }); g.position.set(x,0,z); g.scale.setScalar(sc); g.rotation.y=ry; g.userData.snowman=1; wi.add(g); };
   snowman(-9.8,3.2,1,.4); snowman(1.8,-9.4,.8,-.2); snowman(16.4,1.2,.9,-.6);
   const drift=new THREE.MeshStandardMaterial({color:0xffffff, roughness:1});
   [[-12,-1],[17,-3],[4.5,-11.5],[-3,-12],[13,6]].forEach(([x,z])=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(1,14,8), drift); m.scale.set(1.6,.3,1.1); m.position.set(x,0,z); m.receiveShadow=true; wi.add(m); });
@@ -589,34 +665,37 @@ function buildSeasonDecor(){
   SEAS.trees.forEach((t,k)=>t.traverse(m=>{ if(m.isMesh){ m.material=m.material.clone(); m.userData.c0=m.material.color.clone(); m.userData.k=k; } }));
 }
 function applySeason(){
-  const id=seasonNow(); if(id===SEAS.cur) return; const SS=SEASONS[id]; SEAS.cur=id;
-  SEAS.ground.material.color.setHex(SS.ground); SEAS.path.material.color.setHex(SS.path);
+  const id=seasonNow(), sub=seasonSub(), MD=moodNow(); if(id+sub===SEAS.ck) return; SEAS.ck=id+sub; SEAS.sub=sub; const SS=SEASONS[id]; SEAS.cur=id; wasRain=null;
+  SEAS.ground.material.color.setHex(MD.ground||SS.ground); SEAS.path.material.color.setHex(SS.path);
   SEAS.decor.flowers.visible = id==='spring'||id==='summer';
   SEAS.decor.autumn.visible = id==='autumn';
   SEAS.decor.winter.visible = id==='winter';
+  SEAS.decor.winter.children.forEach(c=>{ if(c.userData.snowman) c.visible=!MD.noSnowman; });
+  Object.entries(MOODX).forEach(([k,o])=>{ o.visible=(MD.show||[]).includes(k); });
   paintRoundTrees(id); paintStream(id); paintPool(); paintMeadow(id);
   SEAS.trees.forEach(t=>t.traverse(m=>{ if(!m.isMesh) return; const c0=m.userData.c0, k=m.userData.k, M=m.material;
     M.color.copy(c0); M.emissive.setHex(0); M.emissiveIntensity=1;
     if(id==='summer') M.color.multiply(new THREE.Color(.92,1.05,.9));
-    else if(id==='winter'){ M.color.lerp(new THREE.Color(1,1,1),.55); M.emissive.setHex(0xdfefff); M.emissiveIntensity=.28; }
+    else if(id==='winter'){ M.color.lerp(new THREE.Color(1,1,1),MD.treeWhite||.55); M.emissive.setHex(0xdfefff); M.emissiveIntensity=.28; }
   }));
   // 날리는 꽃잎·낙엽·눈
   if(SEAS.pts){ scene.remove(SEAS.pts); SEAS.pts.geometry.dispose(); SEAS.pts=null; }
-  if(SS.fall){ const n=SS.fall.n, pos=new Float32Array(n*3), ph=new Float32Array(n);
+  const FALL=SS.fall&&Object.assign({},SS.fall,MD.fall||{});
+  if(FALL){ const n=FALL.n, pos=new Float32Array(n*3), ph=new Float32Array(n);
     for(let k=0;k<n;k++){ pos[k*3]=Math.random()*44-22; pos[k*3+1]=Math.random()*16; pos[k*3+2]=Math.random()*34-22; ph[k]=Math.random()*6.28; }
     const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
-    const m=new THREE.PointsMaterial({color:SS.fall.color, size:SS.fall.size, transparent:true, opacity:.9, depthWrite:false});
-    SEAS.pts=new THREE.Points(g,m); SEAS.pts.userData={ph, speed:SS.fall.speed}; SEAS.pts.frustumCulled=false; scene.add(SEAS.pts); }
+    const m=new THREE.PointsMaterial({color:FALL.color, size:FALL.size, transparent:true, opacity:.9, depthWrite:false});
+    SEAS.pts=new THREE.Points(g,m); SEAS.pts.userData={ph, speed:FALL.speed}; SEAS.pts.frustumCulled=false; scene.add(SEAS.pts); }
   drawWorld();
 }
-const raining=()=>SEAS.cur==='summer' && Math.floor(Date.now()/90000)%2===0;
+const raining=()=>{ if(SEAS.cur!=='summer') return false; const R=moodNow().rain||[90,180]; return (Date.now()/1000)%R[1] < R[0]; };
 let wasRain=null;
 function seasonUpdate(dt,t){
   if(SEAS.cur==='summer'){ const rn=raining(); if(rn!==wasRain){ wasRain=rn; if(SEAS.pts) SEAS.pts.visible=rn;
       if(rn){ toast('🌧️ 소나기가 내려요!'); } drawWorld(); }
     if(rn){ scene.background.lerp(new THREE.Color(0x8aa3b8), .05); scene.fog.color.copy(scene.background); hemi.intensity=Math.max(1.1,hemi.intensity-.01); sun.intensity=Math.max(1.2,sun.intensity-.02); } }
   else wasRain=null;
-  streamUpdate(dt); critterUpdate(dt,t);
+  streamUpdate(dt); critterUpdate(dt,t); moodUpdate(t);
   const P=SEAS.pts; if(!P) return; const a=P.geometry.attributes.position.array, {ph,speed}=P.userData;
   for(let k=0;k<ph.length;k++){ a[k*3+1]-=speed*dt*(.7+(k%5)*.12); a[k*3]+=Math.sin(t*1.3+ph[k])*dt*.5; a[k*3+2]+=Math.cos(t*.9+ph[k])*dt*.3;
     if(a[k*3+1]<0){ a[k*3+1]=14+Math.random()*2; a[k*3]=CAMV.tx+Math.random()*44-22; a[k*3+2]=CAMV.tz+Math.random()*34-22; } }
@@ -668,7 +747,7 @@ function initWorld(){
   R.domElement.addEventListener('contextmenu', e=>e.preventDefault());
   R.domElement.addEventListener('wheel', e=>{ e.preventDefault(); zoomBy(e.deltaY>0?1.08:.93); }, {passive:false});
   buildNavPad();
-  worldReady = true; drawWorld(); syncAnimals(); loop(); buildVillage(); setTimeout(()=>toast(SEASONS[seasonNow()].msg),1200); if(S&&S.char&&!HEROES.some(h=>h[0]===S.char)) S.char=''; if(S&&S.char) heroSpawn(); else if(S&&!VIEWER) openPicker(true);
+  worldReady = true; drawWorld(); syncAnimals(); loop(); buildVillage(); setTimeout(()=>toast(moodNow().msg||SEASONS[seasonNow()].msg),1200); if(S&&S.char&&!HEROES.some(h=>h[0]===S.char)) S.char=''; if(S&&S.char) heroSpawn(); else if(S&&!VIEWER) openPicker(true);
 }
 /* ---------- 화면 이동 (버튼·끌기·휠·두 손가락) ---------- */
 const CAM0={tx:-.9, tz:-1.1, zoom:1.08, yaw:0, tilt:Math.atan2(13.5,16.3)};
@@ -787,7 +866,7 @@ function drawWorld(){
   }
   // 하루 시간에 따라 하늘 색
   const h=new Date(now()).getHours();
-  const [sky, hi, si] = h>=6&&h<17 ? [SEASONS[seasonNow()].sky,1.6,2.2] : h>=17&&h<20 ? [0xffb27a,1.2,1.4] : [0x1d2b55,.55,.35];
+  const [sky, hi, si] = h>=6&&h<17 ? [moodNow().sky||SEASONS[seasonNow()].sky,1.6,2.2] : h>=17&&h<20 ? [0xffb27a,1.2,1.4] : [0x1d2b55,.55,.35];
   scene.background=new THREE.Color(sky); scene.fog.color.setHex(sky); hemi.intensity=hi*LK.h; sun.intensity=si*LK.s;
 }
 function syncAnimals(){
