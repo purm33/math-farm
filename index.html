@@ -1170,15 +1170,16 @@ function makePool(size){
   [[-W/2-.15,0],[W/2+.15,0]].forEach(([x,z])=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,D),M(0xf3e6c8)); b.position.set(x,.15,z); g.add(b); });
   const floor=new THREE.Mesh(new THREE.BoxGeometry(W,.06,D),M(0x7fd3f0)); floor.position.y=.02; g.add(floor);
   const water=new THREE.Mesh(new THREE.BoxGeometry(W,.04,D),M(0x3fb8ff,{transparent:true, opacity:.8, roughness:.2})); water.position.y=.22; g.add(water); poolWaters.push(water); water.userData.pool=1;
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(.32,.11,8,16),M(0xff5d5d)); ring.rotation.x=Math.PI/2; ring.position.set(.8,.26,-.3); g.add(ring);
-  const ring2=new THREE.Mesh(new THREE.TorusGeometry(.28,.1,8,16),M(0xffd23f)); ring2.rotation.x=Math.PI/2; ring2.position.set(-.7,.26,.4); g.add(ring2);
+  const TY=(S&&S.toys)||{};   // 튜브·파라솔은 상점에서 사야 생겨요
+  if(TY.tube){ const ring=new THREE.Mesh(new THREE.TorusGeometry(.32,.11,8,16),M(0xff5d5d)); ring.rotation.x=Math.PI/2; ring.position.set(.8,.26,-.3); g.add(ring); poolTubes.push(ring); }
   [-.15,.15].forEach(x=>{ const r=new THREE.Mesh(new THREE.BoxGeometry(.05,.7,.05),M(0xd8d8d8)); r.position.set(W/2-.3+x,.5,-D/2-.12); g.add(r); });
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.8,6),M(0xffffff)); pole.position.set(-W/2-.45,.9,-D/2-.4); g.add(pole);
-  const um=new THREE.Mesh(new THREE.ConeGeometry(.9,.45,8),M(0xff7aa2)); um.position.set(-W/2-.45,1.85,-D/2-.4); g.add(um);
+  if(TY.parasol){ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.8,6),M(0xffffff)); pole.position.set(-W/2-.45,.9,-D/2-.4); g.add(pole);
+    const um=new THREE.Mesh(new THREE.ConeGeometry(.9,.45,8),M(0xff7aa2)); um.position.set(-W/2-.45,1.85,-D/2-.4); g.add(um); }
   g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } });
   g.scale.setScalar(size/3.6); paintPool(); return g;
 }
-function paintPool(){ const ice=seasonNow()==='winter'; poolWaters=poolWaters.filter(w=>w.parent);
+let poolTubes=[];
+function paintPool(){ const ice=seasonNow()==='winter'; poolWaters=poolWaters.filter(w=>w.parent); poolTubes=poolTubes.filter(w=>w.parent); poolTubes.forEach(t=>t.visible=!ice);
   poolWaters.forEach(w=>{ w.material.color.setHex(ice?0xe4f4ff:0x3fb8ff); w.material.opacity=ice?.97:.8; w.material.roughness=ice?.35:.2; }); }
 function vModel(k,size){ return k===POOL_K ? makePool(size) : vPlace(k===8?'V4':'V'+k, size); }   // 2-3 마을 회관 자리에 시장
 function poolHit(e){
@@ -1187,7 +1188,7 @@ function poolHit(e){
 }
 
 /* ---------- 놀이 용품 ---------- */
-const TOYS={ tube:{icon:'🛟', name:'튜브', cost:5, sea:'여름', desc:'물에 둥둥 떠서 놀아요'}, ball:{icon:'🏐', name:'비치볼', cost:4, sea:'여름', desc:'수영장에서 공놀이를 해요'},
+const TOYS={ tube:{icon:'🛟', name:'튜브', cost:5, sea:'여름', desc:'물에 둥둥 떠서 놀아요'}, ball:{icon:'🏐', name:'비치볼', cost:4, sea:'여름', desc:'수영장에서 공놀이를 해요'}, parasol:{icon:'⛱️', name:'비치 파라솔', cost:6, sea:'여름', desc:'수영장 옆에 시원한 그늘을 만들어요'},
   skate:{icon:'⛸️', name:'스케이트', cost:8, sea:'겨울', desc:'얼음 위를 쌩쌩 달려요 (겨울에 꼭 필요해요)'}, glove:{icon:'🧤', name:'털장갑', cost:4, sea:'겨울', desc:'손이 따뜻해요'}, hat:{icon:'🧶', name:'털모자', cost:4, sea:'겨울', desc:'머리가 따뜻해요'} };
 let ACC=null;
 function accMake(ice){
@@ -1692,7 +1693,7 @@ function drawShop(){
     else if(t==='feed'){ S.coins-=FEEDCOST; S.feed=(S.feed||0)+1; after('🌾 사료를 한 포대 샀어요! 동물을 눌러 먹이를 줘요.'); }
     else if(t.startsWith('cl-')){ const [,ty,k]=t.split('-'), O=ty==='o'?OUTFITS[k]:HATS[k]; if(S.coins>=O.cost){ S.coins-=O.cost; S.closet=S.closet||{}; S.closet[k]=1; if(ty==='o') S.wear=k; else S.hat=k; after(`${O.icon} ${O.name}을(를) 샀어요! 바로 입었어요`); heroSpawn(); } }
     else if(t.startsWith('wear-')){ const [,ty,k]=t.split('-'); if(ty==='o') S.wear= S.wear===k?'':k; else S.hat= S.hat===k?'':k; after('👕 옷을 갈아입었어요'); heroSpawn(); }
-    else if(t.startsWith('toy-')){ const k=t.slice(4), T=TOYS[k]; if(S.coins>=T.cost && !(S.toys||{})[k]){ S.coins-=T.cost; S.toys=S.toys||{}; S.toys[k]=1; after(`${T.icon} ${T.name}을(를) 샀어요! 마을 수영장을 눌러 놀아요`); } }
+    else if(t.startsWith('toy-')){ const k=t.slice(4), T=TOYS[k]; if(S.coins>=T.cost && !(S.toys||{})[k]){ S.coins-=T.cost; S.toys=S.toys||{}; S.toys[k]=1; after(`${T.icon} ${T.name}을(를) 샀어요! ${k==='parasol'?'수영장 옆에 세워 두었어요':k==='tube'?'수영장에 튜브가 둥둥 떠 있어요':'마을 수영장을 눌러 놀아요'}`); if(k==='tube'||k==='parasol') buildVillage(); } }
     else if(t==='pen'){ buyPen(); }
     else if(t.startsWith('sh-')){ buyShelter(t.slice(3)); }
     else if(t==='plot'){ S.coins-=PLOTCOST; S.plotsN++; after('🪓 밭이 하나 늘었어요!'); }
