@@ -1259,7 +1259,8 @@ function setStage(k){
   drawTop(); if(tab==='q'){ cur=null; drawSide(); }
   if(k>prev && isPV() && worldReady && hero && villageReady && builtStage===prev) levelUpScene(prev,k);
   else if(k>prev && !isPV()){ buildVillage(); applySeason(); drawWorld(); heroCheer();
-    toast(`🎉 레벨 ${k+1}! ${UNITS[k].t} '${UNITS[k].n}' · 🎁 '${VILLAGE[k].b}' 건축권을 받았어요! 🏘️ 마을에서 원하는 곳에 지어요`); }
+    { const tk=vTokens().filter(j=>j>prev);   // 이미 지은 건물은 건축권이 다시 생기지 않아요
+      toast(`🎉 레벨 ${k+1}! ${UNITS[k].t} '${UNITS[k].n}'`+(tk.length?` · 🎁 ${tk.map(j=>`'${VILLAGE[j].b}'`).join(', ')} 건축권을 받았어요! 🏘️ 마을에서 원하는 곳에 지어요`:'')); } }
   else { buildVillage(); applySeason(); drawWorld(); if(k>prev) toast(`🎉 레벨 ${k+1}! ${UNITS[k].t} '${UNITS[k].n}'`); }
 }
 function levelUpScene(prev,k){
