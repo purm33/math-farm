@@ -584,6 +584,8 @@ function critterUpdate(dt,t){
   if(SEAS.lamps){ const h=new Date(now()).getHours(), on=!(h>=6&&h<17)||rain||dusk(); SEAS.lamps.forEach(m=>m.emissiveIntensity=on?2.2:.25); }
 }
 const MOODX={};
+function glowDot(){ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.25,'rgba(255,255,255,.9)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); }
 function buildMoodDecor(){
   const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.85},o||{}));
   const sh=g=>{ g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; } }); scene.add(g); g.visible=false; return g; };
@@ -601,9 +603,9 @@ function buildMoodDecor(){
       f.position.set(3+k*.72,0,-8.9+(k%2)*.35); f.rotation.y=(Math.random()-.5)*.4; g.add(f); }
     MOODX.sunflower=sh(g); }
   // ✨ 반딧불이 (한여름 저녁·밤)
-  { const n=40, pos=new Float32Array(n*3); for(let k=0;k<n;k++){ pos[k*3]=Math.random()*36-20; pos[k*3+1]=.4+Math.random()*1.6; pos[k*3+2]=Math.random()*26-14; }
+  { const n=180, pos=new Float32Array(n*3); for(let k=0;k<n;k++){ pos[k*3]=Math.random()*34-18; pos[k*3+1]=.3+Math.random()*2.2; pos[k*3+2]=Math.random()*24-13; }
     const gg=new THREE.BufferGeometry(); gg.setAttribute('position',new THREE.BufferAttribute(pos,3));
-    const p=new THREE.Points(gg,new THREE.PointsMaterial({color:0xeaff7a,size:.32,transparent:true,opacity:.9,depthWrite:false,fog:false})); p.userData.base=pos.slice(); scene.add(p); p.visible=false; MOODX.firefly=p; }
+    const p=new THREE.Points(gg,new THREE.PointsMaterial({color:0xfffbc8,size:.2,transparent:true,opacity:1,depthWrite:false,fog:false})); p.userData.base=pos.slice(); p.add(new THREE.Points(gg,new THREE.PointsMaterial({color:0xd9ff3a,size:1.1,transparent:true,opacity:.8,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,map:glowDot()}))); scene.add(p); p.visible=false; MOODX.firefly=p; }
   // 허수아비
   { const g=new THREE.Group(), wood=M(0x9a6b3c);
     const p=new THREE.Mesh(new THREE.BoxGeometry(.12,1.9,.12),wood); p.position.y=.95; g.add(p);
@@ -619,9 +621,17 @@ function buildMoodDecor(){
     scene.add(g); g.visible=false; MOODX.leaves=g; }
   // 반짝이 전구 (둥근 나무에)
   { const g=new THREE.Group(), cols=[0xff4d4d,0xffd23f,0x4fb3ff,0x6fd46a,0xff7ad1], mats=cols.map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:1.4}));
-    const bulb=new THREE.SphereGeometry(.1,8,6), V=new THREE.Vector3();
-    SEAS.round.forEach(({g:tg,blobs})=>{ tg.updateMatrixWorld(true); blobs.forEach((b,j)=>{ for(let k=0;k<6;k++){ V.set(Math.random()-.5,Math.random()*.8,Math.random()-.5).normalize().multiplyScalar(b.geometry.parameters.radius*1.02).add(b.position);
+    const bulb=new THREE.SphereGeometry(.13,8,6), V=new THREE.Vector3();
+    SEAS.round.forEach(({g:tg,blobs})=>{ tg.updateMatrixWorld(true); blobs.forEach((b,j)=>{ for(let k=0;k<14;k++){ V.set(Math.random()-.5,Math.random()*.8,Math.random()-.5).normalize().multiplyScalar(b.geometry.parameters.radius*1.02).add(b.position);
         const m=new THREE.Mesh(bulb,mats[(j*4+k)%mats.length]); tg.localToWorld(m.position.copy(V)); g.add(m); } }); });
+    // 길 양옆과 집 앞에 늘어진 줄 전구
+    const wire=new THREE.LineBasicMaterial({color:0x3d4a52}); let n=0;
+    const string=(x0,z0,x1,z1,h)=>{ const pts=[]; for(let t=0;t<=1.0001;t+=1/24){ const x=x0+(x1-x0)*t, z=z0+(z1-z0)*t, y=h-Math.sin(t*Math.PI*3%Math.PI)*.35; pts.push(new THREE.Vector3(x,y,z));
+        if(Math.round(t*24)%2===0){ const m=new THREE.Mesh(bulb,mats[n++%mats.length]); m.position.set(x,y-.1,z); g.add(m); } }
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),wire)); };
+    string(-8.45,-1.6,-8.45,2.6,1.9); string(-5.55,-1.6,-5.55,2.6,1.9); string(-8.45,2.6,-8.45,4.1,1.9); string(-5.55,-4.2,-5.55,-1.6,1.9);
+    string(-8.45,-4.2,-8.45,-1.6,1.9); string(-9.2,-4.4,-4,-4.4,2.4);
+    PENS.forEach(P=>{ string(P.x0,P.z1,P.x1,P.z1,.95); string(P.x0,P.z0,P.x1,P.z0,.95); });
     scene.add(g); g.visible=false; g.userData.mats=mats; MOODX.lights=g; }
 }
 let DUSK=0, duskOn=false;
@@ -639,7 +649,7 @@ function moodUpdate(t,dt){
   const rb=MOODX.rainbow; if(rb) rb.visible=SEAS.cur==='summer'&&SEAS.sub===1&&!raining();
   const ff=MOODX.firefly; if(ff){ const h=new Date(now()).getHours(); ff.visible=ffSeason()&&(h>=17||h<6||dusk());
     if(ff.visible){ const a=ff.geometry.attributes.position.array, b=ff.userData.base; for(let k=0;k<a.length;k+=3){ a[k]=b[k]+Math.sin(t*.7+k)*.5; a[k+1]=b[k+1]+Math.sin(t*1.1+k*.3)*.25; a[k+2]=b[k+2]+Math.cos(t*.6+k)*.5; }
-      ff.geometry.attributes.position.needsUpdate=true; ff.material.opacity=.55+.45*Math.sin(t*3); } }
+      ff.geometry.attributes.position.needsUpdate=true; ff.children[0].material.opacity=.55+.4*Math.sin(t*3); } }
   const L=MOODX.lights; if(L&&L.visible) L.userData.mats.forEach((m,k)=>m.emissiveIntensity=.6+1.2*(Math.sin(t*2.2+k*1.3)>0?1:0));
 }
 function buildSeasonDecor(){
