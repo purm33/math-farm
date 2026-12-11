@@ -219,18 +219,18 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 /* ================== 기본 데이터 ================== */
 const H = 3600*1000;
 const CROPS = {
-  carrot:{name:'당근', icon:'🥕', hours:24, price:3,   kg:[12,39], seedCost:4},
+  carrot:{name:'당근', icon:'🥕', hours:24, price:2.4,   kg:[12,39], seedCost:4},
   tomato:{name:'토마토', icon:'🍅', hours:48, price:2.5, kg:[12,36], seedCost:8},
   pump:  {name:'호박', icon:'🎃', hours:72, price:1.8, kg:[35,98], seedCost:12},
-  egg:   {name:'달걀', icon:'🥚', price:0.6, unit:'개', d:0},
-  cake:  {name:'당근 케이크', icon:'🍰', price:4.5, unit:'개', d:0},
-  pizza: {name:'토마토 피자', icon:'🍕', price:5.5, unit:'개', d:0},
-  pie:   {name:'호박 파이', icon:'🥧', price:6.5, unit:'개', d:0},
-  ruby:  {name:'루비', icon:'🔴', price:3.5, unit:'개', d:0},
-  sapph: {name:'사파이어', icon:'🔵', price:4.5, unit:'개', d:0},
-  emer:  {name:'에메랄드', icon:'🟢', price:5.5, unit:'개', d:0},
-  dia:   {name:'다이아몬드', icon:'💎', price:8.5, unit:'개', d:0},
-  milk:  {name:'우유', icon:'🥛', price:1.5, unit:'L', d:1}
+  egg:   {name:'달걀', icon:'🥚', price:0.4, unit:'개', d:0},
+  cake:  {name:'당근 케이크', icon:'🍰', price:2.5, unit:'개', d:0},
+  pizza: {name:'토마토 피자', icon:'🍕', price:3.5, unit:'개', d:0},
+  pie:   {name:'호박 파이', icon:'🥧', price:4.5, unit:'개', d:0},
+  ruby:  {name:'루비', icon:'🔴', price:1.5, unit:'개', d:0},
+  sapph: {name:'사파이어', icon:'🔵', price:2.5, unit:'개', d:0},
+  emer:  {name:'에메랄드', icon:'🟢', price:3.5, unit:'개', d:0},
+  dia:   {name:'다이아몬드', icon:'💎', price:6.5, unit:'개', d:0},
+  milk:  {name:'우유', icon:'🥛', price:1.2, unit:'L', d:1}
 };
 const UNIT=c=>c.unit||'kg', DIG=c=>c.d==null?1:c.d;
 const MAXPLOTS = 6, PLOTCOST = 15, CHICKCOST = 20;
@@ -782,8 +782,7 @@ function drawWorld(){
   if(bkey!==builtLv){ const oldFt=builtLv%10;
     ['barn','silo','mill'].forEach(k=>{ if(buildings[k]){ scene.remove(buildings[k]); buildings[k]=null; } });
     buildings.barn = place(ft>=1?'Barn':'SmallBarn', ft>=1?5.6:4.6); buildings.barn.position.set(-6.6,0,-7.4); buildings.barn.rotation.y=.3; scene.add(buildings.barn);
-    if(ft>=2){ buildings.silo=place('Silo',5.5); buildings.silo.position.set(-11.4,0,-6.6); scene.add(buildings.silo); }
-    if(builtLv && ft>oldFt) toast(ft===1?'🏡 수확을 많이 해서 집이 2층으로 커졌어요!':'🏪 농산물 가게가 생겼어요!');
+    if(builtLv && ft>oldFt) { if(ft===1) toast('🏡 수확을 많이 해서 집이 2층으로 커졌어요!'); }
     builtLv=bkey;
     scene.remove(buildings.label); buildings.label=sprite(`Lv.${lv} 농장`,'rgba(47,42,34,.8)','#fff',220); buildings.label.position.set(-6.6,ft>=1?5.4:4.6,-5.4); scene.add(buildings.label);
   }
@@ -1004,7 +1003,7 @@ function drawTop0(){
   { const U=UNITS[S.stage||0]; $('unitTitle').textContent=`5학년 ${U.t} · ${U.n}`; }
 }
 const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-44032;return w+((c>=0&&c%28)?a:b)};
-const priceOf=it=>Math.round(CROPS[it.crop].price*(it.gold?3:1)*10)/10;
+const priceOf=it=>Math.round(CROPS[it.crop].price*(it.gold?2:1)*10)/10;
 const fmtCoin=v=>(Math.round(v*10)/10).toString();
 function bump(id){ const e=$(id); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
 
@@ -1128,7 +1127,7 @@ function giftNow(k){
   const type=animals[k].type, G=GIFTS[type]; let msg;
   if(type==='chicken'){ const n=rand(3,8); S.barn.push({crop:'egg', kg:n, gold:false}); msg=`🥚 달걀 ${n}개를 받았어요! 시장에서 팔 수 있어요.`; }
   else if(type==='cow'){ let v=rand(12,35); if(v%10===0) v++; S.barn.push({crop:'milk', kg:v, gold:false}); msg=`🥛 우유 ${fmtNum(v,1)}L를 받았어요! 시장에서 팔 수 있어요.`; }
-  else if(type==='pig'){ S.coins+=3; bump('rCoin'); msg='🪙 돼지가 코인 3개를 찾아 줬어요!'; }
+  else if(type==='pig'){ S.coins+=1; bump('rCoin'); msg='🪙 돼지가 코인 1개를 찾아 줬어요!'; }
   else { S.fert=(S.fert||0)+1; bump('rFert'); msg='✨ 토끼가 비료 1개를 줬어요!'; }
   S.fed[k]=0; fxAtPos(animals[k].o.position, G.icon); after(msg); if(tab==='m') drawSide();
 }
@@ -1580,9 +1579,9 @@ function askWork(t){
     $('ok').disabled=true; $('ans').disabled=true; workUse(t); let msg;
     if(q.check(v)){
       S.right=(S.right||0)+1;
-      if(t==='bake'){ const it=S.barn[ci]; it.kg-=10; if(it.kg<=0) S.barn.splice(ci,1); const n=rand(2,3), key=BAKE[crop][0];
+      if(t==='bake'){ const it=S.barn[ci]; it.kg-=10; if(it.kg<=0) S.barn.splice(ci,1); const n=rand(1,2), key=BAKE[crop][0];
         S.barn.push({crop:key, kg:n, gold:false}); msg=`⭕ 정답! 오븐에서 ${CROPS[key].icon} ${CROPS[key].name} ${n}개가 나왔어요! (작물 1kg 사용) 시장에서 팔 수 있어요`; workTrip(5,CROPS[key].icon); }
-      else { const r=Math.random(), key= r<.08?'dia': r<.3?'emer': r<.6?'sapph':'ruby', n=key==='dia'?1:rand(1,3);
+      else { const r=Math.random(), key= r<.08?'dia': r<.3?'emer': r<.6?'sapph':'ruby', n=1;
         S.barn.push({crop:key, kg:n, gold:false}); msg=`⭕ 정답! ${CROPS[key].icon} ${CROPS[key].name} ${n}개를 캤어요! 시장에서 팔 수 있어요`; workTrip(10,CROPS[key].icon); }
       $('fb').outerHTML=`<div class="fb"><span class="fb ok">${msg}</span></div>`;
     } else { S.wrong=(S.wrong||0)+1; $('fb').outerHTML=`<div class="fb"><span class="fb no">❌ ${t==='bake'?'앗, 빵이 부풀지 않았어요':'광석이 부서졌어요'}. 정답은 ${q.show}</span></div>`; }
