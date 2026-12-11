@@ -370,31 +370,23 @@ const SEASONS={
 };
 function seasonNow(){ if(SEAS.over) return SEAS.over; return UNITS[(S&&S.stage)||0].sea; }
 function seasonSub(){ if(SEAS.over) return SEAS.overSub??1; return ((S&&S.stage)||0)%3; }
-const MOOD={
+const MOOD={   // 계절 풍경은 그대로, 단원마다 꽃과 작은 소품만 달라져요
   spring:[
-    {name:'이른 봄', msg:'🌱 이른 봄이에요! 벚나무에 꽃봉오리가 맺히고 노란 개나리가 피었어요', sky:0xb9e2ff, ground:0x9fd67c,
-      round:[[0xffd6e4,0x9fd67a,0xffe8ef],[0xa9d98a,0xffd1df,0x8fcf6e]], flowers:[0xffe066,0xfff1a0,0xffd23f,0xffffff,0xffe066], fall:{n:50, color:0xffe0ea}},
-    {name:'봄', msg:'🌸 봄이 한창이에요! 벚꽃이 활짝 폈어요'},
-    {name:'늦봄', msg:'🌸 늦봄이에요! 꽃비가 흩날리고 새잎이 돋아요', ground:0x86cf6c,
-      round:[[0xffc4d8,0x8fd16a,0xffd8e5],[0x7cc35d,0xffb7cf,0x96d473]], fall:{n:700, size:.22}}],
+    {msg:'🌼 봄이에요! 노란 개나리가 피었어요', flowers:[0xffe066,0xfff1a0,0xffd23f,0xffffff,0xffe066]},
+    {msg:'🌸 봄이 한창이에요! 벚꽃이 활짝 폈어요'},
+    {msg:'🌷 늦봄이에요! 알록달록 튤립이 피었어요', flowers:[0xff5a6e,0xffd23f,0xff8fb1,0xffffff,0xc97bff]}],
   summer:[
-    {name:'초여름', msg:'☀️ 초여름이에요! 수국이 피고 소나기가 가끔 와요', sky:0x95d4ff, rain:[60,180],
-      flowers:[0x8fb8ff,0xb7a6ff,0xff9ecb,0x9fd2ff,0xc9a7ff]},
-    {name:'장마', msg:'🌧️ 장마철이에요! 비가 자주 오고, 비가 그치면 무지개가 떠요', sky:0x9cc6e6, rain:[120,180], show:['rainbow']},
-    {name:'한여름', msg:'🌻 한여름이에요! 해바라기가 쑥쑥, 밤에는 반딧불이가 반짝여요', sky:0x7cc8ff, rain:[60,180], show:['sunflower','firefly'],
-      round:[[0x3f9e3f,0x52b04a,0x348a38],[0x48a845,0x5cba52,0x3c943c]]}],
+    {msg:'💠 초여름이에요! 수국이 피었어요', flowers:[0x8fb8ff,0xb7a6ff,0xff9ecb,0x9fd2ff,0xc9a7ff], rain:[60,180]},
+    {msg:'🌧️ 장마철이에요! 비가 그치면 무지개가 떠요', rain:[120,180], show:['rainbow']},
+    {msg:'🌻 한여름이에요! 해바라기가 쑥쑥, 밤에는 반딧불이가 반짝여요', rain:[60,180], show:['sunflower','firefly']}],
   autumn:[
-    {name:'초가을', msg:'🌼 초가을이에요! 코스모스가 하늘하늘, 나뭇잎이 노랗게 물들기 시작해요', sky:0xa9d8f5, ground:0xa9c062,
-      round:[[0x9cc45a,0xe8c43a,0x7db34e],[0xf2c94c,0xa6c95a,0xe0b13a]], flowers:[0xff9ecb,0xffffff,0xd97bd0,0xff7aa2,0xffc4e0], fall:{n:60, color:0xf2c94c}},
-    {name:'가을', msg:'🍁 단풍이 한창이에요! 허수아비가 밭을 지켜요', show:['scarecrow']},
-    {name:'늦가을', msg:'🍂 늦가을이에요! 낙엽이 수북이 쌓였어요', sky:0xc4d3df, ground:0xb3a15a, sparse:true, show:['leaves'],
-      round:[[0xa85a2a,0xc77a35,0x8e4c26],[0xb8742f,0x9a5a2e,0xd08a3e]], flowers:[0xc9853e,0xe0b13a,0xd9583b,0xb5652e,0xf0c070], fall:{n:420, color:0xb5652e, size:.26}}],
+    {msg:'🌼 가을이에요! 코스모스가 하늘하늘', flowers:[0xff9ecb,0xffffff,0xd97bd0,0xff7aa2,0xffc4e0]},
+    {msg:'🍁 단풍이 한창이에요! 허수아비가 밭을 지켜요', show:['scarecrow']},
+    {msg:'🍂 늦가을이에요! 낙엽이 수북이 쌓였어요', show:['leaves']}],
   winter:[
-    {name:'첫눈', msg:'❄️ 첫눈이 내려요! 땅에 눈이 살짝 쌓였어요', sky:0xc6dbea, ground:0xd2e2cc, grass:true, noSnowman:true,
-      round:[[0x6fae5a,0xeef4f8,0x5e9e50],[0xeef4f8,0x7ab865,0xdfeaf2]], fall:{n:180, size:.12}, treeWhite:.3},
-    {name:'함박눈', msg:'☃️ 함박눈이 펑펑! 반짝이 전구가 켜졌어요', show:['lights'], fall:{n:950, size:.2, speed:1.4}},
-    {name:'겨울 끝', msg:'🌸 겨울이 끝나가요! 눈이 녹고 매화 봉오리가 맺혔어요', sky:0xc9e2f2, ground:0xdfe9e1, grass:true,
-      round:[[0xf5f9fc,0xffc4d8,0xe9f1f8],[0xffd6e4,0xeef4f8,0xffbfd3]], fall:{n:40, size:.12}, treeWhite:.35}]
+    {msg:'❄️ 겨울이에요! 눈이 소복이 쌓였어요'},
+    {msg:'☃️ 겨울이 한창이에요! 반짝이 전구가 켜졌어요', show:['lights']},
+    {msg:'✨ 겨울 끝자락이에요! 반짝이 전구가 계속 반짝여요', show:['lights']}]
 };
 const moodNow=()=>MOOD[seasonNow()][seasonSub()]||{};
 
