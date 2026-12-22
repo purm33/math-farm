@@ -2193,6 +2193,8 @@ async function join(code,num){
   try{
     const mSnap=await db.ref(`farmClasses/${code}/meta`).get();
     if(!mSnap.exists()){ $('jMsg').textContent='그런 반 코드가 없어요. 다시 확인해 주세요.'; return; }
+    { let vil=(mSnap.val()||{}).kind==='village'; if(!vil){ const f1=(await db.ref(`farmClasses/${code}/farms`).limitToFirst(1).get()).val(); vil=!!f1&&Object.values(f1).some(q=>q&&q.v===2); }   // 우리 반 마을 코드면 그쪽으로 보내요
+      if(vil){ location.href='village.html?class='+code; return; } }
     CODE=code; NUM=num; try{ localStorage.setItem('mathFarmJoin', JSON.stringify({code,num})); }catch(e){}
     const fSnap=await db.ref(`farmClasses/${code}/farms/${num}`).get();
     S=normalize(fSnap.val()) || fresh();
