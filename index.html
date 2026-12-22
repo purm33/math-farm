@@ -42,7 +42,7 @@ const firebaseConfig = {
   .state.open{background:var(--green)} .state.closed{background:#7a6f60}
 
   .main{display:grid;grid-template-columns:1fr 400px;gap:10px;flex:1;min-height:0;overflow:hidden}
-  .scene{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 5px 0 rgba(0,0,0,.3);background:#7cc26a;min-height:560px}
+  .scene{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 5px 0 rgba(0,0,0,.3);background:#7cc26a;min-height:0}
   .world3d{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:none}
   .navpad{position:absolute;left:12px;bottom:12px;z-index:4;display:flex;gap:8px;align-items:flex-end;user-select:none;touch-action:none}
   .navpad button{width:46px;height:46px;padding:0;border-radius:12px;background:rgba(255,250,240,.92);color:var(--ink);font-size:20px;box-shadow:0 3px 0 rgba(0,0,0,.25);touch-action:none}
@@ -133,8 +133,9 @@ const firebaseConfig = {
   .h{font-family:'Jua';font-size:20px;margin:10px 0 6px}
 
   /* 미리보기용 선생님 패널 */
-  .join{position:fixed;inset:0;background:linear-gradient(#9ad8ff,#7cc26a);display:grid;place-items:center;z-index:50}
-  .jbox{background:var(--paper);border-radius:24px;padding:26px 30px;width:min(420px,92vw);text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.2)}
+  .join{position:fixed;inset:0;background:linear-gradient(#9ad8ff,#7cc26a);display:flex;overflow:auto;padding:12px 0;z-index:50}
+  .jbox{margin:auto;background:var(--paper);border-radius:24px;padding:26px 30px;width:min(420px,92vw);text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.2)}
+  .jico{font-size:54px}
   .jbox h1{margin:0;font-size:40px} .jbox p{color:var(--muted)}
   .jbox label{display:block;text-align:left;font-family:'Jua';font-size:19px;margin:10px 0 4px}
   .jbox input{width:100%;font-family:'Jua';font-size:30px;text-align:center;padding:8px;border:3px solid #e2d6bd;border-radius:14px}
@@ -143,7 +144,6 @@ const firebaseConfig = {
   .jmsg{color:var(--red);font-family:'Jua';min-height:24px;margin-top:10px}
   .who{font-family:'Jua';font-size:17px;background:#3b3126;color:#fff;border-radius:999px;padding:4px 12px}
   .who button{background:none;color:#f3d38a;font-size:14px;padding:0 0 0 6px}
-  @media (max-width:1000px){.main{grid-template-columns:1fr}}
   .visit{position:absolute;left:50%;top:62px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:10px;background:rgba(255,250,240,.96);border:3px solid #f0a7b4;border-radius:999px;padding:6px 8px 6px 18px;font-family:'Jua';font-size:20px;box-shadow:0 4px 0 rgba(0,0,0,.18);white-space:nowrap}
   .visit button{font-size:17px;padding:7px 14px;border-radius:999px}
   .visit .lk{background:#ff7a93;color:#fff}.visit .lk:disabled{background:#f4c9d1;color:#fff;opacity:1}
@@ -191,6 +191,51 @@ const firebaseConfig = {
   .wk small{display:block;font-family:'Gowun Dodum',sans-serif;font-size:13px;color:var(--muted);margin-top:3px}
   .wk.lock{background:#eee6d6;border-color:#e2d6bd;color:#8a7d66}
   .wk:disabled{opacity:.6}
+
+  /* ---------- 휴대폰·작은 화면 ---------- */
+  @media (max-width:1000px){
+    .app{height:100vh;height:100dvh;min-height:0;padding:6px;gap:6px}
+    .scene{min-height:0}
+    .side{min-height:0}
+    .main{grid-template-columns:minmax(0,1fr) minmax(280px,44%);grid-template-rows:minmax(0,1fr);gap:6px}
+    .top{padding:5px 8px;gap:4px 5px;border-radius:12px}
+    .top .title{font-size:17px} .top .title small{display:none}
+    .res,.state,.who{font-size:14px;padding:2px 8px} .res small{font-size:10px}
+    .charbtn{font-size:13px;padding:2px 8px}
+    .tabs button{font-size:14px;padding:8px 0}
+    .body{padding:10px}
+    .navpad{left:6px;bottom:6px;gap:5px}
+    .navpad{right:6px}
+    .navpad button{width:auto!important;min-width:34px;height:34px;padding:0 6px!important;font-size:13px!important;border-radius:9px;white-space:nowrap}
+    .navpad{gap:4px}
+    .navpad button{flex:none}
+    .dpad{grid-template-columns:repeat(3,34px);grid-template-rows:repeat(3,34px);gap:3px}
+    .joy{width:88px;height:88px}
+    .toast,.lockcover{font-size:15px;padding:6px 14px;max-width:94%;white-space:normal;text-align:center}
+    .pbox{padding:12px 14px} .pbox h2{font-size:22px}
+    .pgo{position:sticky;bottom:0}
+    .pgo:disabled{opacity:1;background:#a9b8a4;box-shadow:none}
+  }
+  @media (max-width:1000px) and (orientation:portrait){
+    .main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,45fr) minmax(0,55fr)}
+    .navpad button{font-size:12px!important;padding:0 4px!important}
+    .joy{width:72px;height:72px}
+    .joy .knob{width:34px;height:34px;margin:-17px 0 0 -17px}
+  }
+  @media (max-height:500px) and (max-width:1000px){
+    .top .title{display:none} .top{flex-wrap:nowrap;overflow-x:auto} .top>*{flex:none}
+    .tabs button{padding:5px 0} .body{padding:6px 10px}
+    .vert,.vert input,.ans{font-size:28px} .vert input,.ans{border-width:3px}
+    .go{font-size:18px;padding:7px 18px} .back{font-size:15px;padding:7px 12px} .fb{font-size:16px;margin:4px 0;min-height:20px}
+  }
+  @media (max-height:500px){      /* 휴대폰을 가로로 돌렸을 때: 반 코드와 번호를 나란히 */
+    .jbox{width:min(560px,94vw);padding:12px 20px}
+    .jico{display:none} .jbox h1{font-size:24px} .jbox p{margin:2px 0;font-size:14px}
+    .jrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .jbox label{font-size:16px;margin:4px 0 2px} .jbox input{font-size:24px;padding:4px}
+    .jbox button{margin-top:10px;padding:9px;font-size:19px} .jmsg{min-height:20px;margin-top:6px}
+    .pgrid{gap:6px} .pc img{height:70px} .pgo{position:sticky;bottom:0;margin-top:8px;font-size:18px;padding:8px 26px}
+  }
 </style>
 </head>
 <body>
@@ -209,10 +254,10 @@ const firebaseConfig = {
   </div>
 </div>
 <div class="join" id="join"><div class="jbox">
-  <div style="font-size:54px">🌾</div><h1>수학 농장</h1>
+  <div class="jico">🌾</div><h1>수학 농장</h1>
   <p>선생님이 알려 준 <b>반 코드</b>와 <b>내 번호</b>를 넣어요.</p>
-  <label>반 코드</label><input id="jCode" inputmode="numeric" maxlength="4" autocomplete="off">
-  <label>내 번호</label><input id="jNum" inputmode="numeric" maxlength="3" autocomplete="off">
+  <div class="jrow"><div><label>반 코드</label><input id="jCode" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+  <div><label>내 번호</label><input id="jNum" inputmode="numeric" maxlength="3" autocomplete="off"></div></div>
   <button id="jGo">내 농장으로 가기 ▶</button><div class="jmsg" id="jMsg"></div>
 </div></div>
 <script type="module">
