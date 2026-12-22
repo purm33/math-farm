@@ -2,12 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<script>if(location.hash!=="#teacher") history.replaceState(null,"",location.pathname+"#teacher");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>[선생님] 수학 농장</title>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="qrcode.js"></script>
 <script>
 /* 파이어베이스 설정 (math-farm 프로젝트) */
 const firebaseConfig = {
@@ -48,6 +50,9 @@ const firebaseConfig = {
   td.n{font-family:'Jua';font-size:19px}
   .none{color:#b8ad98}
   .small{color:var(--muted);font-size:15px;line-height:1.6}
+  .info{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+  .qr{width:170px;height:170px;background:#fff;border-radius:14px;padding:6px;border:3px solid #e2d6bd;flex:none}
+  .qr svg{width:100%;height:100%;display:block}
   @media (max-width:800px){.grid2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -62,17 +67,19 @@ const now=()=>Date.now()+serverOffset;
 const store={ get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} }, del(k){ try{localStorage.removeItem(k)}catch(e){} } };
 const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
 const studentURL=()=>location.href.replace(/teacher\.html.*$/,'');
-function parseNums(t){ const set=new Set(); String(t||'').split(',').forEach(p=>{ const m=p.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/); if(!m) return; const a=+m[1], b=m[2]?+m[2]:a; for(let n=Math.min(a,b);n<=Math.max(a,b);n++) set.add(n); }); return [...set].sort((x,y)=>x-y); }
+const joinURL=code=>studentURL()+(code?'?class='+code:'');   // QR로 들어오면 반 코드가 미리 채워짐
+function qrSVG(text){ const q=qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:4,margin:8,scalable:true}); }
 
 auth.signInAnonymously().catch(e=>{ $('app').innerHTML=`<div class="card"><h2>로그인하지 못했어요</h2><p>${e.message}</p></div>`; });
 auth.onAuthStateChanged(u=>{ if(!u) return; const c=store.get('farmTeacherCode'); c ? openDash(c) : home(); });
 
 /* ---------- 첫 화면: 반 만들기 / 이어하기 ---------- */
 function home(){
-  $('app').innerHTML=`<div class="card"><h1 class="hero">🌾 수학 농장 · 선생님</h1><p class="small">반 코드를 한 번 만들면 학생 농장이 그 반 코드에 계속 저장돼요.</p></div>
+  $('app').innerHTML=`<div class="card"><h1 class="hero">🌾 수학 농장 · 선생님</h1><div class="info" style="margin-top:12px"><div class="qr" id="qr"></div>
+    <div style="flex:1;min-width:260px"><div class="small">학생 주소</div><div class="url" id="url"></div>
+    <div class="small" style="margin-top:10px">반 코드: 아래에서 반을 만들면 여기에 나와요. 한 번 만들면 학생 농장이 그 반 코드에 계속 저장돼요.</div></div></div></div>
   <div class="grid2">
    <div class="card"><h2>새 반 만들기</h2>
-     <label>학생 번호 (쉼표로 구분, 범위는 - 로)</label><input id="nums" value="1-12, 51-63">
      <label>선생님 비밀번호 (숫자 4자리 이상)</label><input id="pin" inputmode="numeric" type="password" autocomplete="new-password">
      <p class="small">다른 컴퓨터에서 이 반을 이어서 관리할 때 필요해요. 잊지 않게 적어 두세요.</p>
      <button class="g" id="mk">반 만들기 ▶</button><div class="msg" id="m1"></div></div>
@@ -81,11 +88,11 @@ function home(){
      <label>선생님 비밀번호</label><input id="rp" inputmode="numeric" type="password" autocomplete="current-password">
      <button class="w" id="rj">이어하기</button><div class="msg" id="m2"></div></div>
   </div>`;
+  $('url').textContent=studentURL(); $('qr').innerHTML=qrSVG(joinURL());
   $('mk').onclick=createClass; $('rj').onclick=reclaim;
 }
 async function createClass(){
-  const nums=$('nums').value.trim(), pin=$('pin').value.trim();
-  if(!parseNums(nums).length){ $('m1').textContent='학생 번호를 확인해 주세요. 예) 1-12, 51-63'; return; }
+  const pin=$('pin').value.trim();
   if(!/^\d{4,}$/.test(pin)){ $('m1').textContent='비밀번호는 숫자 4자리 이상으로 정해 주세요.'; return; }
   $('mk').disabled=true; const uid=auth.currentUser.uid;
   for(let t=0;t<30;t++){
@@ -95,7 +102,7 @@ async function createClass(){
     try{ await db.ref(`farmKeys/${code}`).set(pin); }catch(e){ continue; }      // 동시에 누가 만든 경우도 피함
     try{
       await db.ref(`farmClasses/${code}/owners/${uid}`).set(pin);
-      await db.ref(`farmClasses/${code}/meta`).set({created:firebase.database.ServerValue.TIMESTAMP, open:false, nums});
+      await db.ref(`farmClasses/${code}/meta`).set({created:firebase.database.ServerValue.TIMESTAMP, open:false, nums:'1-999'});
       store.set('farmTeacherCode',code); openDash(code); return;
     }catch(e){ $('m1').textContent='반을 만들지 못했어요: '+e.message; $('mk').disabled=false; return; }
   }
@@ -117,7 +124,8 @@ function openDash(code){
   $('app').innerHTML=`
   <div class="card"><div class="row" style="justify-content:space-between">
     <div><div class="small">반 코드</div><div class="code">${code}</div></div>
-    <div style="flex:1;min-width:260px"><div class="small">학생 주소 (학생은 이 주소에서 반 코드와 번호를 넣어요)</div><div class="url" id="url"></div></div>
+    <div style="flex:1;min-width:260px"><div class="small">학생 주소 (반 코드와 자기 번호를 넣고 들어와요)</div><div class="url" id="url"></div><div class="small" style="margin-top:6px">QR 코드로 들어오면 반 코드가 미리 채워져서 번호만 쓰면 돼요.</div></div>
+    <div class="qr" id="qr"></div>
     <div style="text-align:center"><button class="w" id="bgm" style="font-size:18px">🎵 배경음악 켜기</button><div class="small" id="bgmS" style="margin-top:4px">교실 TV로 틀어요</div></div>
   </div></div>
   <div class="card">
@@ -147,7 +155,7 @@ function openDash(code){
     <div style="overflow:auto"><table><thead><tr><th>번호</th><th>농장 레벨</th><th>지금 단원</th><th>코인</th><th>수확</th><th>맞힌 문제</th><th>틀린 문제</th><th>정답률</th><th>❤️ 받은 좋아요</th><th>마지막 활동</th><th>농장</th></tr></thead><tbody id="tb"></tbody></table></div>
   </div>
   <div class="row" style="justify-content:flex-end"><button class="w" id="out">다른 반 관리하기</button></div>`;
-  lastUnit=null; $('url').textContent=studentURL();
+  lastUnit=null; $('url').textContent=studentURL(); $('qr').innerHTML=qrSVG(joinURL(code));
   $('op').onclick=async()=>{ const m=+$('mins').value; try{ await db.ref(`farmClasses/${CODE}/meta`).update({open:true, closeAt: m? now()+m*60000 : null}); $('dm').textContent=''; }catch(e){ $('dm').textContent='열지 못했어요: 이 기기에서 이 반을 관리할 권한이 없어요. "다른 반 관리하기"에서 비밀번호로 이어하기 해 주세요.'; } };
   const openUnit=async(k)=>{ const msg=$('unMsg'); k=Math.max(0,Math.min(UNITN.length-1,k));
     if(k===(META.unit||0) && META.unit!=null){ msg.style.color='#8a7d66'; msg.textContent=`'${UNITN[k]}'은(는) 지금 단원이에요.`; return; }
@@ -225,13 +233,12 @@ function render(){
     $('unPv').textContent= last?'👀 미리보기':`👀 ${UNITN[nx].split(' ')[0]} 미리보기`;
     if(lastUnit!==cu){ lastUnit=cu; $('un').value=cu; } }
   $('op').textContent=o?'🔁 다시 열기 (시간 새로)':'🔓 농장 열기';
-  const nums=parseNums(META.nums); let joined=0, R=0, W=0;
-  $('tb').innerHTML=nums.map(n=>{ const f=FARMS[n]; if(!f) return `<tr><td class="n">${n}번</td><td colspan="10" class="none">아직 들어오지 않았어요</td></tr>`;
-    joined++; const r=f.right||0, w=f.wrong||0; R+=r; W+=w; const rate=r+w?Math.round(r/(r+w)*100)+'%':'-';
-    return `<tr><td class="n">${n}번</td><td>⭐ ${f.lv||1}</td><td style="font-size:14px">${UNITN[f.stage||0]}</td><td>🪙 ${Math.round((f.coins||0)*10)/10}</td><td>🧺 ${f.harvests||0}</td><td>⭕ ${r}</td><td>❌ ${w}</td><td>${rate}</td><td>❤️ ${Object.keys(LIKES[n]||{}).length}</td><td>${ago(f.updated)}</td><td><button class="w" style="padding:4px 10px;font-size:15px" onclick="window.open(studentURL()+'?view='+CODE+'&num=${n}','farmview')">👀 구경</button></td></tr>`; }).join('');
+  const nums=Object.keys(FARMS).filter(k=>FARMS[k]).map(Number).sort((a,b)=>a-b); let R=0, W=0;
+  $('tb').innerHTML=nums.map(n=>{ const f=FARMS[n]; const r=f.right||0, w=f.wrong||0; R+=r; W+=w; const rate=r+w?Math.round(r/(r+w)*100)+'%':'-';
+    return `<tr><td class="n">${n}번</td><td>⭐ ${f.lv||1}</td><td style="font-size:14px">${UNITN[f.stage||0]}</td><td>🪙 ${Math.round((f.coins||0)*10)/10}</td><td>🧺 ${f.harvests||0}</td><td>⭕ ${r}</td><td>❌ ${w}</td><td>${rate}</td><td>❤️ ${Object.keys(LIKES[n]||{}).length}</td><td>${ago(f.updated)}</td><td><button class="w" style="padding:4px 10px;font-size:15px" onclick="window.open(studentURL()+'?view='+CODE+'&num=${n}','farmview')">👀 구경</button></td></tr>`; }).join('') || '<tr><td colspan="11" class="none">아직 들어온 학생이 없어요. 농장을 열고 학생이 번호를 쓰고 들어오면 여기에 나와요.</td></tr>';
   { const sum=Object.values(TREE.drops||{}).reduce((a,b)=>a+(+b||0),0), goal=TREE.goal||30, giv=Object.values(TREE.drops||{}).filter(v=>+v>0).length;
     $('trR').textContent=`· ${TREE.round||1}번째 나무`; $('trS').textContent=`💧 ${sum} / ${goal}통 · 물을 준 학생 ${giv}명 ${sum>=goal?'· 🍎 다 자랐어요!':''}`; }
-  $('sum').textContent=`참여 ${joined}/${nums.length}명 · 반 전체 정답률 ${R+W?Math.round(R/(R+W)*100)+'%':'-'}`;
+  $('sum').textContent=`참여 ${nums.length}명 · 반 전체 정답률 ${R+W?Math.round(R/(R+W)*100)+'%':'-'}`;
 }
 </script>
 </body>
