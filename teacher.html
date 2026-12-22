@@ -204,12 +204,14 @@ function openDash(code){
 function ago(t){ if(!t) return '-'; const m=Math.floor((now()-t)/60000); return m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.floor(m/60)}시간 전`:`${Math.floor(m/1440)}일 전`; }
 
 /* ================== 배경음악 (선생님 화면에서만, 지금 단원의 계절에 맞게) ================== */
-const SEA_OF=k=>['spring','spring','spring','summer','summer','summer','autumn','autumn','autumn','winter','winter','winter'][k||0];
-const SEA_NAME={spring:'🌸 봄',summer:'☀️ 여름',autumn:'🍁 가을',winter:'❄️ 겨울'};
+const SEA_OF=k=>['spring','spring','spring','summer','summer','summer','sea','sea','sea','sea','sea','sea'][k||0];
+const SEA_NAME={spring:'🌸 봄',summer:'☀️ 여름',autumn:'🍁 가을',winter:'❄️ 겨울',sea:'🌊 바다'};
 const BGM={ctx:null, on:false, sea:'', timer:null, step:0, next:0, master:null};
 const N=n=>440*Math.pow(2,(n-69)/12);
 // 계절별 곡: 코드 진행 + 16칸 멜로디(음 높이, 0은 쉼표)
 const SONGS={
+  sea:{bpm:92, wave:'sine', dec:1.1, oct:12, chords:[[60,64,67],[57,60,64],[65,69,72],[67,71,74]],
+    mel:[72,0,0,76,0,0,79,0, 76,0,0,72,0,74,0,0, 69,0,0,72,0,0,76,0, 74,0,71,0,67,0,0,0], hat:false, bell:true},
   spring:{bpm:118, wave:'triangle', dec:.35, oct:0, chords:[[60,64,67],[67,71,74],[69,72,76],[65,69,72]],
     mel:[76,0,79,0,81,79,76,0,74,0,76,79,0,76,74,72, 74,0,76,0,79,0,74,0,72,0,74,76,0,74,72,0], hat:false},
   summer:{bpm:132, wave:'square', dec:.18, oct:0, chords:[[62,66,69],[67,71,74],[64,67,71],[69,73,76]],
