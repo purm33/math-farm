@@ -53,6 +53,8 @@ const firebaseConfig = {
   .info{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
   .qr{width:170px;height:170px;background:#fff;border-radius:14px;padding:6px;border:3px solid #e2d6bd;flex:none}
   .qr svg{width:100%;height:100%;display:block}
+  .tbar{height:18px;background:#e2d6bd;border-radius:999px;overflow:hidden;margin:12px 0 6px} .tbar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#7cc8ff,#3fa34d);transition:width .4s}
+  .card.party{border:4px solid #ffd23f}
   @media (max-width:800px){.grid2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -118,6 +120,10 @@ async function reclaim(){
 /* ---------- 관리 화면 ---------- */
 const UNITN=['1-1 자연수의 혼합 계산','1-2 약수와 배수','1-3 대응 관계','1-4 약분과 통분','1-5 분수의 덧셈과 뺄셈','1-6 다각형의 둘레와 넓이','2-1 수의 범위와 어림하기','2-2 분수의 곱셈','2-3 합동과 대칭','2-4 소수의 곱셈','2-5 직육면체와 정육면체','2-6 평균과 가능성'];
 let lastUnit=null, META={}, FARMS={}, TREE={}, LIKES={}, CODE='', tick=null;
+/* 나무 기록: round의 소수 .5는 '기념식 중', goal의 소수 부분(천분의 몇)은 한 사람이 줄 수 있는 물의 양이에요. (예: 250.015 = 목표 250통, 한 사람 15통까지) index.html의 readTree와 짝이에요 */
+const treeInfo=()=>{ const r=+TREE.round||1, g=+TREE.goal||30, goal=Math.floor(g+1e-6), cap=Math.round((g-goal)*1000), D=TREE.drops||{}, sum=Object.values(D).reduce((a,b)=>a+(+b||0),0); return {round:Math.floor(r), party:r%1>.2, goal, cap, D, sum, full:sum>=goal}; };
+const goalCode=(n,e)=>Math.round((n*e+Math.ceil(e*1.5)/1000)*1000)/1000;
+const goalPick=()=>[Math.max(1,Math.min(60,Math.round(+$('trP').value)||25)), +$('trE').value];
 const isOpen=()=>META.open===true && (!META.closeAt || now()<META.closeAt);
 function openDash(code){
   CODE=code;
@@ -137,20 +143,27 @@ function openDash(code){
       </div>
     </div>
     <div class="row" style="margin-top:10px;gap:10px;align-items:center"><span style="font-family:Jua;font-size:20px">📘 지금 단원: <span id="unNow" style="color:#2f8a3e"></span></span>
-      <button class="g" id="unGo">다음 단원 열기 ▶</button> <button class="w" id="unPv">👀 미리보기</button></div>
+      <button class="g" id="unGo">다음 단원 열기 ▶</button> <button class="w" id="unPv">👀 1단원부터 미리보기</button></div>
     <details style="margin-top:6px"><summary class="small" style="cursor:pointer">다른 단원으로 바로 가기 (건너뛰기·되돌리기)</summary>
       <div class="row" style="gap:8px;margin-top:6px"><select id="un" style="width:auto">${UNITN.map((u,k)=>`<option value="${k}">${u}</option>`).join('')}</select>
       <button class="w" id="unSet">이 단원으로 바꾸기</button> <button class="w" id="unPv2">👀 이 단원 미리보기</button></div></details>
     <div id="unMsg" style="font-family:Jua;font-size:18px;margin-top:6px"></div>
-    <p class="small">단원을 열면 계절이 바뀌고, 학생들이 코인을 모아 지을 수 있는 새 건물이 생겨요. 단원은 선생님이 열어야 넘어가요.</p>
+    <p class="small">단원마다 새 광장이 열리고, 코인을 모아 지을 건물도 달라져요. 코인·씨앗·창고·내 친구·가축은 그대로 가져가고, 건물·나무·밭 작물은 지난 광장에 남아요(남은 작물은 자동으로 거두어 줘요). 단원은 선생님이 열어야 넘어가요.</p>
     <p class="small">열려 있는 동안만 학생들이 문제를 풀고 농사를 지을 수 있어요. 닫혀 있으면 구경만 할 수 있고, 작물은 계속 자라요.</p>
     <div class="msg" id="dm"></div>
   </div>
-  <div class="card"><div class="row" style="justify-content:space-between">
-    <div><h2 style="margin:0">🌳 우리 반 광장 나무 <span class="small" id="trR"></span></h2><div class="small" id="trS" style="margin-top:4px"></div></div>
-    <div class="row"><select id="trG" style="width:auto"><option value="20">목표 물 20통</option><option value="30" selected>목표 물 30통</option><option value="50">목표 물 50통</option><option value="80">목표 물 80통</option></select>
-      <button class="w" id="trV">👀 마을 구경하기</button> <button class="g" id="trN">🌱 새 나무 심기</button></div></div>
-    <p class="small">학생들이 문제를 풀어 모은 물을 나무에 함께 줘요. 목표만큼 모이면 물을 준 학생은 황금 씨앗을 받아요. 다 자라면 새 나무를 심어 주세요.</p></div>
+  <div class="card" id="trC"><div class="row" style="justify-content:space-between">
+    <div><h2 style="margin:0">🌳 우리 반 나무 <span class="small" id="trR"></span></h2></div>
+    <div class="row"><button class="w" id="trV">👀 마을 구경하기 (TV용)</button> <button class="g" id="trN">🎉 기념식 시작</button></div></div>
+    <div class="tbar"><span id="trB"></span></div>
+    <div id="trS" style="font-family:Jua;font-size:19px"></div><div class="small" id="trW"></div>
+    <div class="msg" id="trM" style="min-height:0"></div>
+    <p class="small">학생들이 문제를 풀어 모은 물로 나무를 함께 키워요. 다 자라면 <b>기념식 시작</b>을 눌러 단원을 마무리하고, 이어서 다음 단원 광장을 열어요. 물을 준 학생은 황금 씨앗을 받아요.</p>
+    <details><summary class="small" style="cursor:pointer">나무 목표 정하기 · 기념식 미리보기</summary>
+      <div class="row" style="gap:8px;margin-top:8px"><span class="jua" style="font-size:19px">우리 반</span><input id="trP" type="number" min="1" max="60" style="width:90px"><span class="jua" style="font-size:19px">명 ×</span>
+        <select id="trE" style="width:auto"><option value="5">한 사람 물 5통</option><option value="10">한 사람 물 10통</option><option value="15">한 사람 물 15통</option><option value="20">한 사람 물 20통</option></select>
+        <span class="jua" id="trT" style="font-size:19px"></span><button class="w" id="trG">이 목표로 바꾸기</button> <button class="w" id="trO">👀 기념식 미리보기</button></div>
+      <p class="small">결석한 친구가 있어도 채울 수 있게, 한 사람이 목표의 1.5배까지 줄 수 있어요. 목표를 바꿔도 지금까지 준 물은 그대로예요.</p></details></div>
   <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">우리 반 현황</h2><span class="small" id="sum"></span></div>
     <div style="overflow:auto"><table><thead><tr><th>번호</th><th>🤝 보탠 코인</th><th>코인</th><th>수확</th><th>맞힌 문제</th><th>틀린 문제</th><th>정답률</th><th>마지막 활동</th></tr></thead><tbody id="tb"></tbody></table></div>
   </div>
@@ -159,14 +172,17 @@ function openDash(code){
   $('op').onclick=async()=>{ const m=+$('mins').value; try{ await db.ref(`farmClasses/${CODE}/meta`).update({open:true, closeAt: m? now()+m*60000 : null}); $('dm').textContent=''; }catch(e){ $('dm').textContent='열지 못했어요: 이 기기에서 이 반을 관리할 권한이 없어요. "다른 반 관리하기"에서 비밀번호로 이어하기 해 주세요.'; } };
   const openUnit=async(k)=>{ const msg=$('unMsg'); k=Math.max(0,Math.min(UNITN.length-1,k));
     if(k===(META.unit||0) && META.unit!=null){ msg.style.color='#8a7d66'; msg.textContent=`'${UNITN[k]}'은(는) 지금 단원이에요.`; return; }
-    if((META.unit||0)>k && !confirm('앞 단원으로 되돌릴까요?')) return;
-    try{ await db.ref(`farmClasses/${CODE}/meta`).update({unit:k}); msg.style.color='#2f8a3e'; msg.textContent=`✅ '${UNITN[k]}' 단원을 열었어요! 접속한 학생 화면도 바로 바뀌어요.`; }
+    const T=treeInfo();
+    if((META.unit||0)>k){ if(!confirm('앞 단원으로 되돌릴까요? 그 단원의 광장으로 돌아가고, 나무는 처음부터 다시 키워요.')) return; }
+    else if(T.party){ if(!confirm(`기념식을 마치고 '${UNITN[k]}' 광장으로 이사 갈까요?`)) return; }
+    else if(META.unit!=null && !confirm(`아직 기념식을 하지 않았어요. 그래도 '${UNITN[k]}' 광장으로 넘어갈까요?`)) return;
+    try{ await db.ref(`farmClasses/${CODE}`).update({'meta/unit':k, tree:{round:T.round+1, goal:goalCode(...goalPick())}}); msg.style.color='#2f8a3e'; msg.textContent=`✅ '${UNITN[k]}' 광장을 열었어요! 접속한 학생들도 바로 이사 가요.`; }
     catch(e){ msg.style.color='#d9483b'; msg.textContent='단원을 열지 못했어요: 이 기기에서 이 반을 관리할 권한이 없어요.'; } };
   $('unGo').onclick=async()=>{ $('unGo').disabled=true; await openUnit(META.unit==null?0:(META.unit||0)+1); $('unGo').disabled=false; };
   $('unSet').onclick=()=>openUnit(+$('un').value);
   $('unPv2').onclick=()=>window.open(studentURL()+'?preview='+$('un').value,'_blank');
   $('bgm').onclick=bgmToggle;
-  $('unPv').onclick=()=>window.open(studentURL()+'?preview='+(META.unit==null?0:Math.min(UNITN.length-1,(META.unit||0)+1)),'_blank');
+  $('unPv').onclick=()=>window.open(studentURL()+'?preview=0','_blank');
   $('cl').onclick=async()=>{ try{ await db.ref(`farmClasses/${CODE}/meta`).update({open:false, closeAt:null}); }catch(e){ $('dm').textContent='닫지 못했어요: '+e.message; } };
   $('out').onclick=()=>{ store.del('villageTeacherCode'); location.reload(); };
   db.ref(`farmClasses/${code}/meta`).on('value',s=>{ if(!s.exists()){ store.del('villageTeacherCode'); home(); return; } META=s.val(); render(); });
@@ -174,9 +190,15 @@ function openDash(code){
   db.ref(`farmClasses/${code}/tree`).on('value',s=>{ TREE=s.val()||{}; render(); });
   db.ref(`farmClasses/${code}/likes`).on('value',s=>{ LIKES=s.val()||{}; render(); });
   $('trV').onclick=()=>window.open(studentURL()+'?view='+CODE,'villageview');
-  $('trN').onclick=async()=>{ const sum=Object.values(TREE.drops||{}).reduce((a,b)=>a+(+b||0),0), goal=TREE.goal||30;
-    if(sum<goal && !confirm(`아직 나무가 다 자라지 않았어요 (${sum}/${goal}통). 그래도 새 나무를 심을까요? 지금까지 준 물은 사라져요.`)) return;
-    try{ await db.ref(`farmClasses/${CODE}/tree`).set({round:(TREE.round||1)+1, goal:+$('trG').value, drops:null}); }catch(e){ $('dm').textContent='새 나무를 심지 못했어요: 이 기기에서 이 반을 관리할 권한이 없어요.'; } };
+  { let v={}; try{ v=JSON.parse(store.get('villageGoal'))||{}; }catch(e){} $('trP').value=v.n||25; $('trE').value=v.e||10; }
+  const showT=()=>{ const [n,e]=goalPick(); $('trT').textContent=`= ${n*e}통`; }; $('trP').oninput=$('trE').onchange=showT; showT();
+  const setTree=async(v,ok)=>{ const m=$('trM'); try{ await db.ref(`farmClasses/${CODE}/tree`).update(v); m.style.color='#2f8a3e'; m.textContent=ok; }catch(e){ m.style.color='#d9483b'; m.textContent='바꾸지 못했어요: 이 기기에서 이 반을 관리할 권한이 없어요. "다른 반 관리하기"에서 비밀번호로 이어하기 해 주세요.'; } };
+  $('trG').onclick=()=>{ const [n,e]=goalPick(); store.set('villageGoal',JSON.stringify({n,e})); setTree({round:+TREE.round||1, goal:goalCode(n,e)},`✅ 목표를 ${n*e}통으로 정했어요. 다음 광장에도 이 목표를 써요.`); };
+  $('trO').onclick=()=>window.open(studentURL()+`?preview=${META.unit||0}&party=1`,'_blank');
+  $('trN').onclick=()=>{ const T=treeInfo(), goal=+TREE.goal||30; if(T.party){ if(confirm('기념식을 멈추고 이 단원을 계속할까요?')) setTree({round:T.round, goal},'기념식을 멈췄어요. 이 단원을 계속해요.'); return; }
+    if(!isOpen()){ $('trM').style.color='#d9483b'; $('trM').textContent='먼저 🔓 마을 열기를 눌러 주세요. 마을이 열려 있어야 학생들이 황금 씨앗을 받을 수 있어요.'; return; }
+    if(!T.full && !confirm(`아직 나무가 다 자라지 않았어요 (${T.sum}/${T.goal}통). 그래도 기념식을 시작할까요?`)) return;
+    setTree({round:T.round+.5, goal},'🎉 기념식을 시작했어요! 모든 학생 화면에서 함께 열려요.'); };
   clearInterval(tick); tick=setInterval(render,5000);
 }
 function ago(t){ if(!t) return '-'; const m=Math.floor((now()-t)/60000); return m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.floor(m/60)}시간 전`:`${Math.floor(m/1440)}일 전`; }
@@ -230,14 +252,17 @@ function render(){
   bgmSet(SEA_OF(META.unit||0));
   if($('unNow')){ const cu=META.unit||0, nx=META.unit==null?0:cu+1; $('unNow').textContent=META.unit==null?'아직 시작 전':UNITN[cu];
     const last=META.unit!=null && cu>=UNITN.length-1; $('unGo').textContent= last?'🏰 마지막 단원이에요':(META.unit==null?`'${UNITN[0]}'로 시작하기 ▶`:`다음 단원 열기 ▶ ${UNITN[nx]}`); $('unGo').disabled=last;
-    $('unPv').textContent= last?'👀 미리보기':`👀 ${UNITN[nx].split(' ')[0]} 미리보기`;
     if(lastUnit!==cu){ lastUnit=cu; $('un').value=cu; } }
   $('op').textContent=o?'🔁 다시 열기 (시간 새로)':'🔓 마을 열기';
   const nums=Object.keys(FARMS).filter(k=>FARMS[k]).map(Number).sort((a,b)=>a-b); let R=0, W=0;
   $('tb').innerHTML=nums.map(n=>{ const f=FARMS[n]; const r=f.right||0, w=f.wrong||0; R+=r; W+=w; const rate=r+w?Math.round(r/(r+w)*100)+'%':'-';
     return `<tr><td class="n">${n}번</td><td>🤝 ${Object.values(f.give||{}).reduce((a,b)=>a+(+b||0),0)}</td><td>🪙 ${Math.round((f.coins||0)*10)/10}</td><td>🧺 ${f.harvests||0}</td><td>⭕ ${r}</td><td>❌ ${w}</td><td>${rate}</td><td>${ago(f.updated)}</td></tr>`; }).join('') || '<tr><td colspan="8" class="none">아직 들어온 학생이 없어요. 마을을 열고 학생이 번호를 쓰고 들어오면 여기에 나와요.</td></tr>';
-  { const sum=Object.values(TREE.drops||{}).reduce((a,b)=>a+(+b||0),0), goal=TREE.goal||30, giv=Object.values(TREE.drops||{}).filter(v=>+v>0).length;
-    $('trR').textContent=`· ${TREE.round||1}번째 나무`; $('trS').textContent=`💧 ${sum} / ${goal}통 · 물을 준 학생 ${giv}명 ${sum>=goal?'· 🍎 다 자랐어요!':''}`; }
+  { const T=treeInfo(), giv=nums.filter(n=>+T.D[n]>0), no=nums.filter(n=>!(+T.D[n]>0)), un=META.unit!=null;
+    $('trC').className='card'+(T.party?' party':''); $('trR').textContent=un?`· ${UNITN[META.unit]}`:''; $('trB').style.width=Math.min(100,T.sum/T.goal*100)+'%';
+    $('trS').textContent=T.party?'🎉 기념식을 하고 있어요! 마치면 위의 다음 단원 버튼을 눌러 새 광장으로 이사 가요.':`💧 ${T.sum} / ${T.goal}통 · 물을 준 학생 ${giv.length}명${T.cap?` · 한 사람 ${T.cap}통까지`:''}${T.full?' · 🍎 다 자랐어요! 기념식을 할 수 있어요':''}`;
+    $('trW').textContent=!nums.length?'':no.length?`아직 물을 안 준 번호: ${no.join(', ')}`:'👏 들어온 학생이 모두 물을 줬어요!';
+    $('trN').textContent=T.party?'⏹ 기념식 멈추기':'🎉 기념식 시작'; $('trN').className=T.party||!T.full?'w':'g'; $('trN').disabled=!un;
+    if(T.party && un && META.unit<UNITN.length-1) $('unGo').textContent=`🧳 새 광장으로 이사 ▶ ${UNITN[META.unit+1]}`; }
   $('sum').textContent=`참여 ${nums.length}명 · 반 전체 정답률 ${R+W?Math.round(R/(R+W)*100)+'%':'-'}`;
 }
 </script>
