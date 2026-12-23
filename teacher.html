@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<script>if(location.hash!=="#teacher") history.replaceState(null,"",location.pathname+"#teacher");</script>
+<script>history.replaceState(null,"",location.pathname.replace(/teacher\.html$/,"")+"#teacher"); /* 주소창에는 늘 …/math-farm/#teacher 로 보이게 */</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>[선생님] 우리 반 마을</title>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
@@ -68,7 +68,7 @@ let serverOffset=0; db.ref('.info/serverTimeOffset').on('value',s=>serverOffset=
 const now=()=>Date.now()+serverOffset;
 const store={ get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} }, del(k){ try{localStorage.removeItem(k)}catch(e){} } };
 const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
-const studentURL=()=>location.href.replace(/teacher\.html.*$/,'');
+const studentURL=()=>location.href.replace(/[?#].*$/,'').replace(/teacher\.html$/,'');
 const joinURL=code=>studentURL()+(code?'?class='+code:'');   // QR로 들어오면 방 번호가 미리 채워짐
 function qrSVG(text){ const q=qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:4,margin:8,scalable:true}); }
 
