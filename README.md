@@ -15,3 +15,5 @@
 
 
 배경음악(선생님 화면): 봄 〈Happy Spring〉 The_Mountain, 가을 〈Autumn〉 AtlasAudio, 겨울 〈Christmas Rush (Short Version)〉 glebator — 모두 Pixabay Music (Pixabay Content License)
+
+나무를 다 키우면 단원마다 한 번 🌀 포털 대결이 열려요. 문제를 맞혀 괴물에게 빛을 쏘고, 이기면 기념식으로 이어져요.
