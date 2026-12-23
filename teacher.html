@@ -69,7 +69,7 @@ const now=()=>Date.now()+serverOffset;
 const store={ get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} }, del(k){ try{localStorage.removeItem(k)}catch(e){} } };
 const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
 const studentURL=()=>location.href.replace(/teacher\.html.*$/,'');
-const joinURL=code=>studentURL()+(code?'?class='+code:'');   // QR로 들어오면 반 코드가 미리 채워짐
+const joinURL=code=>studentURL()+(code?'?class='+code:'');   // QR로 들어오면 방 번호가 미리 채워짐
 function qrSVG(text){ const q=qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:4,margin:8,scalable:true}); }
 
 auth.signInAnonymously().catch(e=>{ $('app').innerHTML=`<div class="card"><h2>로그인하지 못했어요</h2><p>${e.message}</p></div>`; });
@@ -79,14 +79,14 @@ auth.onAuthStateChanged(u=>{ if(!u) return; const c=store.get('villageTeacherCod
 function home(){
   $('app').innerHTML=`<div class="card"><h1 class="hero">🏘️ 우리 반 마을 · 선생님</h1><div class="info" style="margin-top:12px"><div class="qr" id="qr"></div>
     <div style="flex:1;min-width:260px"><div class="small">학생 주소</div><div class="url" id="url"></div>
-    <div class="small" style="margin-top:10px">반 코드: 아래에서 반을 만들면 여기에 나와요. 한 번 만들면 우리 반 마을이 그 반 코드에 계속 저장돼요.</div></div></div></div>
+    <div class="small" style="margin-top:10px">방 번호: 아래에서 반을 만들면 여기에 나와요. 한 번 만들면 우리 반 마을이 그 방 번호에 계속 저장돼요.</div></div></div></div>
   <div class="grid2">
    <div class="card"><h2>새 반 만들기</h2>
      <label>선생님 비밀번호 (숫자 4자리 이상)</label><input id="pin" inputmode="numeric" type="password" autocomplete="new-password">
      <p class="small">다른 컴퓨터에서 이 반을 이어서 관리할 때 필요해요. 잊지 않게 적어 두세요.</p>
      <button class="g" id="mk">반 만들기 ▶</button><div class="msg" id="m1"></div></div>
    <div class="card"><h2>다른 기기에서 이어하기</h2>
-     <label>반 코드</label><input id="rc" inputmode="numeric" maxlength="4">
+     <label>방 번호</label><input id="rc" inputmode="numeric" maxlength="4">
      <label>선생님 비밀번호</label><input id="rp" inputmode="numeric" type="password" autocomplete="current-password">
      <button class="w" id="rj">이어하기</button><div class="msg" id="m2"></div></div>
   </div>`;
@@ -108,13 +108,13 @@ async function createClass(){
       store.set('villageTeacherCode',code); openDash(code); return;
     }catch(e){ $('m1').textContent='반을 만들지 못했어요: '+e.message; $('mk').disabled=false; return; }
   }
-  $('m1').textContent='반 코드를 만들지 못했어요. 다시 눌러 주세요.'; $('mk').disabled=false;
+  $('m1').textContent='방 번호를 만들지 못했어요. 다시 눌러 주세요.'; $('mk').disabled=false;
 }
 async function reclaim(){
   const code=$('rc').value.trim(), pin=$('rp').value.trim();
-  if(!/^\d{4}$/.test(code)){ $('m2').textContent='반 코드 4자리를 넣어 주세요.'; return; }
+  if(!/^\d{4}$/.test(code)){ $('m2').textContent='방 번호 4자리를 넣어 주세요.'; return; }
   try{ await db.ref(`farmClasses/${code}/owners/${auth.currentUser.uid}`).set(pin); store.set('villageTeacherCode',code); openDash(code); }
-  catch(e){ $('m2').textContent='반 코드나 비밀번호가 맞지 않아요.'; }
+  catch(e){ $('m2').textContent='방 번호나 비밀번호가 맞지 않아요.'; }
 }
 
 /* ---------- 관리 화면 ---------- */
@@ -129,8 +129,8 @@ function openDash(code){
   CODE=code;
   $('app').innerHTML=`
   <div class="card"><div class="row" style="justify-content:space-between">
-    <div><div class="small">반 코드</div><div class="code">${code}</div></div>
-    <div style="flex:1;min-width:260px"><div class="small">학생 주소 (반 코드와 자기 번호를 넣고 들어와요)</div><div class="url" id="url"></div><div class="small" style="margin-top:6px">QR 코드로 들어오면 반 코드가 미리 채워져서 번호만 쓰면 돼요.</div></div>
+    <div><div class="small">방 번호</div><div class="code">${code}</div></div>
+    <div style="flex:1;min-width:260px"><div class="small">학생 주소 (방 번호와 자기 번호를 넣고 들어와요)</div><div class="url" id="url"></div><div class="small" style="margin-top:6px">QR 코드로 들어오면 방 번호가 미리 채워져서 번호만 쓰면 돼요.</div></div>
     <div class="qr" id="qr"></div>
     <div style="text-align:center"><button class="w" id="bgm" style="font-size:18px">🎵 배경음악 켜기</button><div class="small" id="bgmS" style="margin-top:4px">교실 TV로 틀어요</div></div>
   </div></div>

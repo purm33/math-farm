@@ -33,7 +33,8 @@ const firebaseConfig = {
 
   /* 위쪽 자원 막대 */
   .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--paper);border-radius:16px;padding:8px 14px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
-  .top .title{font-family:'Jua';font-size:24px;margin-right:auto}
+  .top .title{font-family:'Jua';font-size:24px}
+  .room{font-family:'Jua';font-size:17px;background:#fff3c4;border:2px solid #ffd23f;border-radius:999px;padding:2px 12px;white-space:nowrap;margin-right:auto} .room b{font-weight:400;font-size:21px;letter-spacing:1px;margin-left:3px}
   .res small{font-family:'Gowun Dodum',sans-serif;font-size:12px;color:var(--muted);margin-left:3px}
   .res{font-family:'Jua';font-size:19px;background:#f3ead6;border-radius:999px;padding:4px 12px;white-space:nowrap}
   .res.pop{animation:pop .5s}
@@ -204,7 +205,7 @@ const firebaseConfig = {
     .main{grid-template-columns:minmax(0,1fr) minmax(280px,44%);grid-template-rows:minmax(0,1fr);gap:6px}
     .top{padding:5px 8px;gap:4px 5px;border-radius:12px}
     .top .title{font-size:17px} .top .title small{display:none}
-    .res,.state,.who{font-size:14px;padding:2px 8px} .res small{font-size:10px}
+    .room{font-size:13px;padding:1px 8px} .room b{font-size:16px} .res,.state,.who{font-size:14px;padding:2px 8px} .res small{font-size:10px}
     .charbtn{font-size:13px;padding:2px 8px}
     .tabs button{font-size:14px;padding:8px 0}
     .body{padding:10px}
@@ -265,7 +266,7 @@ const firebaseConfig = {
 <body>
 <div class="app">
   <div class="top">
-    <span class="title">🏘️ 우리 반 마을 <small style="font-size:15px;color:var(--muted)" id="unitTitle"></small></span>
+    <span class="title">🏘️ 우리 반 마을 <small style="font-size:15px;color:var(--muted)" id="unitTitle"></small></span><span class="room" id="room">🚪 방 번호 <b id="roomNo">----</b></span>
     <span class="who" id="who"></span><button class="charbtn" id="charBtn" onclick="fitOpen()">👕 옷장</button><span class="state" id="state"></span>
     <span class="res" id="rCoin"></span><span class="res" id="rWater"></span><span class="res" id="rSeed"></span><span class="res" id="rFert"></span><span class="res" id="rLv"></span>
   </div>
@@ -279,8 +280,8 @@ const firebaseConfig = {
 </div>
 <div class="join" id="join"><div class="jbox">
   <div class="jico">🏘️</div><h1>우리 반 마을</h1>
-  <p>선생님이 알려 준 <b>반 코드</b>와 <b>내 번호</b>를 넣어요.</p>
-  <div class="jrow"><div><label>반 코드</label><input id="jCode" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+  <p>선생님이 알려 준 <b>방 번호</b>와 <b>내 번호</b>를 넣어요.</p>
+  <div class="jrow"><div><label>방 번호</label><input id="jCode" inputmode="numeric" maxlength="4" autocomplete="off"></div>
   <div><label>내 번호</label><input id="jNum" inputmode="numeric" maxlength="3" autocomplete="off"></div></div>
   <button id="jGo">우리 마을로 가기 ▶</button><div class="jmsg" id="jMsg"></div>
 </div></div>
@@ -1145,7 +1146,8 @@ function loop(){ requestAnimationFrame(loop); const dt=Math.min(clock.getDelta()
   if(PZ.pts){ const a=PZ.pts.geometry.attributes.position, b=a.array; for(let k=0;k<b.length;k+=3){ b[k+1]-=PZ.pts.userData.sp*dt; b[k]+=Math.sin(t+k)*dt*.4; if(b[k+1]<0) b[k+1]=14; else if(b[k+1]>14) b[k+1]=0; } a.needsUpdate=true; PZ.pts.position.set(CAMV.tx,0,CAMV.tz); }
   schoolUpdate(dt,t); partyUpdate(dt,t); R.render(scene,cam); if(PT.on&&!PT.shot&&PT.t>7){ PT.shot=true; partyShot(); } }
 /* ================== 위쪽 막대·알림 ================== */
-function drawTop(){ if(!S) return; $('who').innerHTML=VIEWER?'👩‍🏫 선생님 구경 모드':PREVIEW?'👩‍🏫 미리보기':`반 ${CODE} · ${NUM}번 <button onclick="logout()">바꾸기</button>`; $('state').className='state '+(isOpen()?'open':'closed'); $('state').textContent=isOpen()?'🟢 마을 열림'+(META.closeAt?` · ${Math.max(0,Math.ceil((META.closeAt-now())/60000))}분 남음`:''):'🔒 마을 닫힘 · 구경만'; $('unitTitle').textContent=`5학년 ${UNITS[myStage()].t} · ${UNITS[myStage()].n}`;
+function drawTop(){ if(!S) return; $('who').innerHTML=VIEWER?'👩‍🏫 선생님 구경 모드':PREVIEW?'👩‍🏫 미리보기':`${NUM}번 <button onclick="logout()">바꾸기</button>`; $('state').className='state '+(isOpen()?'open':'closed'); $('state').textContent=isOpen()?'🟢 마을 열림'+(META.closeAt?` · ${Math.max(0,Math.ceil((META.closeAt-now())/60000))}분 남음`:''):'🔒 마을 닫힘 · 구경만'; $('unitTitle').textContent=`5학년 ${UNITS[myStage()].t} · ${UNITS[myStage()].n}`;
+  $('roomNo').textContent=roomNo();
   if(VIEWER){ document.querySelectorAll('.top .res,#charBtn').forEach(e=>e.style.display='none'); return; }
   $('rCoin').innerHTML=`🪙 ${fmtCoin(S.coins)}<small>코인</small>`; $('rWater').innerHTML=`💧 ${S.water}<small>${isSea()?'산소':'물'}</small>`; $('rSeed').innerHTML=`🌱 ${KINDS().reduce((a,k)=>a+(S.seeds[k]||0),0)+S.seeds.gold}<small>${sk('씨앗')}</small>`; $('rFert').innerHTML=`✨ ${S.fert}<small>${sk('비료')}</small> · ${sk('🌾')} ${S.feed}<small>${isSea()?'먹이':'사료'}</small>`; $('rLv').textContent=`⭐ Lv.${level()}`; }
 function after(m){ S.coins=Math.round(S.coins*100)/100; save(); drawTop(); refresh(); if(m) toast(m); }
@@ -1397,12 +1399,12 @@ function listen(){ const r=db.ref(`farmClasses/${CODE}/farms`);
   r.once('value').then(()=>{ PZ.gotFarms=true; later(); }).catch(()=>{ PZ.gotFarms=true; }); }
 /* 예전 수학 농장의 반 코드로 들어오면 그 기록을 덮어쓰지 않게 막아요 */
 async function wrongKind(code,meta){ if(meta.kind==='village') return false; if(meta.kind) return true; const f=(await db.ref(`farmClasses/${code}/farms`).limitToFirst(1).get()).val(); return !!f&&Object.values(f).some(q=>q&&q.v!==2); }
-async function join(code,num){ $('jMsg').textContent=''; if(!/^\d{4}$/.test(code)){ $('jMsg').textContent='반 코드 숫자 4개를 넣어 주세요.'; return; } if(!(num>=1&&num<=999)){ $('jMsg').textContent='내 번호를 넣어 주세요.'; return; } $('jGo').disabled=true;
-  try{ const m=await db.ref(`farmClasses/${code}/meta`).get(); if(!m.exists()){ $('jMsg').textContent='그런 반 코드가 없어요. 다시 확인해 주세요.'; return; } if(await wrongKind(code,m.val()||{})){ $('jMsg').textContent='이 코드는 예전 수학 농장 코드예요. 선생님께 우리 반 마을 코드를 여쭤보세요.'; return; }
+async function join(code,num){ $('jMsg').textContent=''; if(!/^\d{4}$/.test(code)){ $('jMsg').textContent='방 번호 숫자 4개를 넣어 주세요.'; return; } if(!(num>=1&&num<=999)){ $('jMsg').textContent='내 번호를 넣어 주세요.'; return; } $('jGo').disabled=true;
+  try{ const m=await db.ref(`farmClasses/${code}/meta`).get(); if(!m.exists()){ $('jMsg').textContent='그런 방 번호가 없어요. 다시 확인해 주세요.'; return; } if(await wrongKind(code,m.val()||{})){ $('jMsg').textContent='이 번호는 예전 수학 농장 번호예요. 선생님께 우리 반 마을 방 번호를 여쭤보세요.'; return; }
     CODE=code; NUM=num; try{ localStorage.setItem('mathVillageJoin',JSON.stringify({code,num})); }catch(e){} const f=await db.ref(`farmClasses/${code}/farms/${num}`).get(); S=normalize(f.val())||normalize(fresh()); if(!PEOPLE[S.char]){ try{ const q=localStorage.getItem('mathVillageWho_'+code+'_'+num); if(q&&PEOPLE[q]) S.char=q; }catch(e){} } if(f.exists()) S.saved=1;
     $('join').remove(); db.ref(`farmClasses/${code}/meta`).on('value',s=>onMeta(s.val())); listen(); startWorld(); drawTop(); drawSide(); }
   catch(e){ console.error(e); $('jMsg').textContent='연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'; } finally{ const g=$('jGo'); if(g) g.disabled=false; } }
-async function startViewer(){ const code=PVQ.get('view')||''; try{ const m=await db.ref(`farmClasses/${code}/meta`).get(); if(!m.exists()){ $('jMsg').textContent='반 코드를 찾지 못했어요.'; return; } CODE=code; META=m.val()||{}; S=fresh(); S.stage=META.unit|0; S.plotsN=0; $('join').remove(); document.querySelectorAll('.tabs button').forEach(b=>{ if(b.dataset.t!=='f') b.style.display='none'; }); document.querySelector('.tabs').style.gridTemplateColumns='1fr'; tab='f'; db.ref(`farmClasses/${code}/meta`).on('value',s=>onMeta(s.val())); listen(); startWorld(); setTab('f'); drawTop(); }catch(e){ console.error(e); $('jMsg').textContent='연결하지 못했어요.'; } }
+async function startViewer(){ const code=PVQ.get('view')||''; try{ const m=await db.ref(`farmClasses/${code}/meta`).get(); if(!m.exists()){ $('jMsg').textContent='방 번호를 찾지 못했어요.'; return; } CODE=code; META=m.val()||{}; S=fresh(); S.stage=META.unit|0; S.plotsN=0; $('join').remove(); document.querySelectorAll('.tabs button').forEach(b=>{ if(b.dataset.t!=='f') b.style.display='none'; }); document.querySelector('.tabs').style.gridTemplateColumns='1fr'; tab='f'; db.ref(`farmClasses/${code}/meta`).on('value',s=>onMeta(s.val())); listen(); startWorld(); setTab('f'); drawTop(); }catch(e){ console.error(e); $('jMsg').textContent='연결하지 못했어요.'; } }
 /* 선생님 미리보기: 연습용 친구들이 있는 마을 (저장되지 않아요) */
 function pvFill(k,pt){ const t=now(), wk=['',...Object.keys(WEARS)], ck=['',...Object.keys(CAPES),'']; for(let n=1;n<=14;n++){ const F=FR[n]=normalize({v:2,char:'p'+(n%8+1),wear:wk[n*2%wk.length],cape:ck[n%ck.length],slot:n-1,plotsN:2+n%3,right:10+n*2,ur:{['u'+k]:6+n*2},coins:5,plots:[0,1,2,3].map(i=>(n+i)%4===3?null:{crop:(k>=6?SEAK:LANDK)[(n+i)%3],plantedAt:t,wateredAt:(n+i)%5===0?0:t-((n*7+i*13)%70)*H,gold:n===6}),give:{}}); F.give['b'+k]=pt?Math.ceil(bCost(k)/14):Math.floor(bCost(k)*.4/14); if(PLAZA[k].x) F.give['x'+k]=Math.ceil(xCost(k)/14); if(k>=6) F.rel={[SEAK[n%3]]:1+n%2,...(n%5===0?{[RARE[k][0]]:1}:{})}; (k>=6?['starfish1','starfish2','crab1','octopus1','turtle1']:['chicken1','chicken2','bunny1','pig1','cow1']).forEach((a,i)=>{ if(i<2+k) F.give['a_'+a]=Math.ceil(ANIMC[a.slice(0,-1)]/14); }); } TREE={round:1,goal:140,cap:15,party:false,drops:{},loaded:true}; for(let n=1;n<=14;n++) TREE.drops[n]=pt?10:4; if(pt) TREE.drops[NUM]=3; }
 /* 미리보기: 1-1부터 2-6까지 넘겨 보기 */
@@ -1410,6 +1412,8 @@ function pvGo(k,pt){ if(!isPV()||!worldReady||k<0||k>11) return; S.stage=META.un
 function pvBar(){ let d=document.querySelector('.pvbar'); if(!d){ d=document.createElement('div'); d.className='pvbar'; $('scene').appendChild(d); } const k=myStage(); d.innerHTML=`<button ${k?'':'disabled'} onclick="pvGo(${k-1})" aria-label="앞 단원">◀</button><span>${shortUnit(UNITS[k])} ${PLAZA[k].n}</span><button ${k<11?'':'disabled'} onclick="pvGo(${k+1})" aria-label="다음 단원">▶</button><button class="pp" onclick="pvGo(${k},${!TREE.party})">${TREE.party?'기념식 끝내기':'🎉 기념식'}</button>`; }
 function pvBots(T){ [2,5,8,9,12].forEach(k=>{ const p=PLS[k]; if(!p||T-p.m>2600+k*170){ const q=pickOne([[0,5],[-4,3],[5,4],[14,-3],[17,4],[-12,2],[3,-12],[-8,-11]]), c=pzClear(q[0]+Math.random()*4-2,q[1]+Math.random()*3-1.5), em=Math.random()<.4; PLS[k]={x:p&&em?p.x:c.x,z:p&&em?p.z:c.z,e:em?pickOne(EMOTES):'',et:em?T:(p?p.et:0),t:T,m:T}; } else p.t=T; }); }
 function startPreview(){ const k=Math.max(0,Math.min(11,parseInt(PVQ.get('preview'),10)||0)); META={open:true,unit:k}; wasOpen=true; S=normalize(Object.assign(fresh(),{char:'p1',pet:'dog',coins:99,water:5,feed:3,fert:2,stage:k,slot:14,plotsN:3})); seedSwap(); if(k>=6) S.plots[0]={crop:'clown',plantedAt:1,wateredAt:now()-30*H,gold:false}; pvFill(k,PVQ.has('party')); $('join').remove(); startWorld(); modelsP.then(()=>setTimeout(()=>{ pvBar(); if(PVQ.has('party')) setTimeout(()=>pvGo(k,true),1500); },0)); drawTop(); drawSide(); }
+/* 위쪽 막대의 방 번호: 미리보기에서는 이 컴퓨터에서 관리하는 반의 번호를 보여 줘요 */
+function roomNo(){ if(CODE) return CODE; try{ const m=(localStorage.getItem('villageTeacherCode')||'').match(/\d{4}/); if(m) return m[0]; }catch(e){} return '----'; }
 function logout(){ try{ localStorage.removeItem('mathVillageJoin'); }catch(e){} location.reload(); }
 $('jGo').onclick=()=>join($('jCode').value.trim(),parseInt($('jNum').value,10)); $('jNum').onkeydown=e=>{ if(e.key==='Enter') $('jGo').click(); };
 try{ const j=JSON.parse(localStorage.getItem('mathVillageJoin')); if(j){ $('jCode').value=j.code; $('jNum').value=j.num; } }catch(e){}
