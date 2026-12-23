@@ -321,7 +321,7 @@ const readTree=v=>{ const r=+v.round||1, g=+v.goal||30; return {round:Math.floor
 /* 학생마다 자기 기록(코인·밭·보탠 코인·먹이 준 시각)만 저장하고, 마을은 모두의 기록을 더해서 만들어요 */
 let S=null, CODE='', NUM=0, META={}, FR={}, TREE={round:1, goal:30, cap:0, party:false, drops:{}}, STKALL={}, STK={};
 const PVQ=new URLSearchParams(location.search), PREVIEW=PVQ.has('preview'), VIEWER=PVQ.has('view'), isPV=()=>PREVIEW;
-const PLOTCOST=15, MAXCELL=4, FEEDCOST=2, FEED_MIN=20, FEED_DAY=3;
+const PLOTCOST=15, MAXCELL=4, FEEDCOST=.5, FERT_H=12, FEED_MIN=20, FEED_DAY=3;
 firebase.initializeApp(firebaseConfig);
 const db=firebase.database();
 let serverOffset=0; db.ref('.info/serverTimeOffset').on('value',s=>{ serverOffset=s.val()||0; });
@@ -1164,11 +1164,11 @@ function openPop(i){ const at=cellPos(S.slot,i), dis=canAct()?'':'disabled', not
   const c=CROPS[p.crop], g=growth(p), nm=`${c.icon} ${p.gold?'황금 ':''}${c.name}`;
   if(g.needWater) return show(`<h3>${nm}</h3><p>물을 주면 자라기 시작해요. (다 자라는 데 ${leftText(c.hours*H)})</p>${note}<div class="row"><button class="act" ${dis||(S.water?'':'disabled')} onclick="farmDo(${i},'water')">💧 물 주기 (${S.water})</button></div>`);
   if(g.ripe) return show(`<h3>${nm} 다 자랐어요!</h3>${note}<div class="row"><button class="act" ${dis} onclick="farmDo(${i},'harvest')">🧺 수확하기</button></div>`);
-  show(`<h3>${PEARL[p.crop]&&g.ratio<.5?`${c.icon} ${c.name} 알이 자라는 중`:nm+' 자라는 중'}</h3><div class="prog"><span style="width:${Math.round(g.ratio*100)}%"></span></div><p>다 자라려면 ${leftText(g.left)} 남았어요.</p>${note}<div class="row"><button ${dis||(S.fert?'':'disabled')} onclick="farmDo(${i},'fert')">✨ 비료로 바로 키우기 (${S.fert})</button></div>`); }
+  show(`<h3>${PEARL[p.crop]&&g.ratio<.5?`${c.icon} ${c.name} 알이 자라는 중`:nm+' 자라는 중'}</h3><div class="prog"><span style="width:${Math.round(g.ratio*100)}%"></span></div><p>다 자라려면 ${leftText(g.left)} 남았어요.</p>${note}<div class="row"><button ${dis||(S.fert?'':'disabled')} onclick="farmDo(${i},'fert')">✨ 비료 주기 · ${FERT_H}시간 빨리 (${S.fert})</button></div>`); }
 function farmDo(i,what,c){ if(!guard()) return; closePop(); const at=cellPos(S.slot,i); goDo({x:at.x,z:at.z+(i>1?.98:-.98)},at,()=>{ const p=S.plots[i]; let m, again=false;
   if(what==='plant'){ if(p||!(S.seeds[c]>0)) return; const gold=c==='gold', crop=gold?pickOne(KINDS()):c; S.seeds[c]--; S.plots[i]={crop,plantedAt:now(),wateredAt:0,gold}; pzFx(at.x,at.z,CROPS[crop].icon); m=`${CROPS[crop].icon} ${josa((gold?'황금 ':'')+CROPS[crop].name,'을','를')} 심었어요! 물을 주세요`; again=true; bump('rSeed'); }
   if(what==='water'){ if(!p||p.wateredAt||S.water<1) return; S.water--; p.wateredAt=now(); pzFx(at.x,at.z,'💧'); m='💧 물을 줬어요. 이제 무럭무럭 자라요!'; bump('rWater'); }
-  if(what==='fert'){ if(!p||S.fert<1) return; S.fert--; p.wateredAt=now()-CROPS[p.crop].hours*H; pzFx(at.x,at.z,'✨'); m='✨ 비료를 뿌렸더니 쑥쑥 다 자랐어요!'; again=true; bump('rFert'); }
+  if(what==='fert'){ if(!p||S.fert<1||growth(p).needWater||growth(p).ripe) return; S.fert--; p.wateredAt-=FERT_H*H; pzFx(at.x,at.z,'✨'); m=growth(p).ripe?'✨ 비료를 뿌렸더니 쑥쑥 다 자랐어요!':`✨ 비료를 뿌렸더니 ${FERT_H}시간 빨리 자라요!`; again=true; bump('rFert'); }
   if(what==='harvest'){ if(!p||!growth(p).ripe) return; const q=CROPS[p.crop]; let kg=rand(q.kg[0],q.kg[1]); if(kg%10===0) kg++; S.barn.push({crop:PEARL[p.crop]||p.crop,kg,gold:p.gold}); S.plots[i]=null; S.harvests++; if(PEARL[p.crop]){ const R0=RARE[myStage()], k=R0&&Math.random()<(p.gold?.5:.15)?R0[0]:p.crop, first=!relCount()[k], nm=k===p.crop?q.name:R0[1]; S.rel[k]=(S.rel[k]||0)+1; [0,1,2].forEach(j=>setTimeout(()=>pzFx(at.x,at.z,['🌊','🐟','💙'][j],1.4),j*200)); m=`${k!==p.crop?'✨ 희귀한 물고기! ':'🌊 '}${josa(nm,'을','를')} 바다로 보냈어요${first?' · 도감에 처음 올라갔어요!':''} 고맙다며 ${josa(CROPS[PEARL[p.crop]].name,'을','를')} ${fmtNum(kg,1)}g 줬어요`; } else pzFx(at.x,at.z,'🧺'); if(!m) m=`🧺 ${p.gold?'황금 ':''}${q.name} ${fmtNum(kg,1)}kg 수확! 시장에서 팔아 보세요`; }
   after(m); if(again) openPop(i); if(tab==='m') drawSide(); }); }
 function buyPlot(){ if(!guard()||!atStall('s')||S.coins<PLOTCOST||S.plotsN>=MAXCELL) return; S.coins-=PLOTCOST; S.plotsN++; closePop(); bump('rCoin'); after('🪓 내 밭이 한 칸 늘었어요!'); if(tab==='s') drawSide(); }
