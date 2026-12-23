@@ -204,14 +204,14 @@ function openDash(code){
 function ago(t){ if(!t) return '-'; const m=Math.floor((now()-t)/60000); return m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.floor(m/60)}시간 전`:`${Math.floor(m/1440)}일 전`; }
 
 /* ================== 배경음악 (선생님 화면에서만, 지금 단원의 계절에 맞게) ================== */
-const SEA_OF=k=>['spring','spring','spring','summer','summer','summer','sea','sea','sea','sea','sea','sea'][k||0];
-const SEA_NAME={spring:'🌸 봄',summer:'☀️ 여름',autumn:'🍁 가을',winter:'❄️ 겨울',sea:'🌊 바다'};
-const BGM={ctx:null, on:false, sea:'', timer:null, step:0, next:0, master:null};
+const SEA_OF=k=>['spring','spring','spring','summer','summer','summer','autumn','autumn','autumn','winter','winter','winter'][k||0];
+const SEA_NAME={spring:'🌸 봄',summer:'☀️ 여름',autumn:'🍁 가을',winter:'🎄 겨울'};
+// 음악 파일이 있는 계절은 파일을 틀고, 없는 계절(여름)이나 파일을 못 불러왔을 때는 아래 SONGS로 연주해요
+const TRACKS={spring:{f:'music/spring.mp3',t:'Happy Spring',by:'The_Mountain'}, autumn:{f:'music/autumn.mp3',t:'Autumn',by:'AtlasAudio'}, winter:{f:'music/winter.mp3',t:'Christmas Rush',by:'glebator'}};
+const BGM={au:null, bad:{}, ctx:null, on:false, sea:'', timer:null, step:0, next:0, master:null};
 const N=n=>440*Math.pow(2,(n-69)/12);
 // 계절별 곡: 코드 진행 + 16칸 멜로디(음 높이, 0은 쉼표)
 const SONGS={
-  sea:{bpm:92, wave:'sine', dec:1.1, oct:12, chords:[[60,64,67],[57,60,64],[65,69,72],[67,71,74]],
-    mel:[72,0,0,76,0,0,79,0, 76,0,0,72,0,74,0,0, 69,0,0,72,0,0,76,0, 74,0,71,0,67,0,0,0], hat:false, bell:true},
   spring:{bpm:118, wave:'triangle', dec:.35, oct:0, chords:[[60,64,67],[67,71,74],[69,72,76],[65,69,72]],
     mel:[76,0,79,0,81,79,76,0,74,0,76,79,0,76,74,72, 74,0,76,0,79,0,74,0,72,0,74,76,0,74,72,0], hat:false},
   summer:{bpm:132, wave:'square', dec:.18, oct:0, chords:[[62,66,69],[67,71,74],[64,67,71],[69,73,76]],
@@ -237,14 +237,16 @@ function bgmTick(){
     BGM.next+=st; BGM.step++;
   }
 }
-function bgmSet(sea){ if(sea===BGM.sea) return; BGM.sea=sea; BGM.step=0; if(BGM.ctx) BGM.next=BGM.ctx.currentTime+.1; const e=$('bgmS'); if(e) e.textContent=`${SEA_NAME[sea]} 음악${BGM.on?' 나오는 중':''}`; }
-function bgmToggle(){
-  if(!BGM.ctx){ BGM.ctx=new (window.AudioContext||window.webkitAudioContext)(); BGM.master=BGM.ctx.createGain(); BGM.master.gain.value=1.6; BGM.master.connect(BGM.ctx.destination); }
-  BGM.on=!BGM.on;
-  if(BGM.on){ BGM.ctx.resume(); BGM.next=BGM.ctx.currentTime+.1; BGM.timer=setInterval(bgmTick,50); }
-  else { clearInterval(BGM.timer); BGM.ctx.suspend(); }
-  $('bgm').textContent=BGM.on?'🔇 배경음악 끄기':'🎵 배경음악 켜기'; $('bgmS').textContent=`${SEA_NAME[BGM.sea]} 음악${BGM.on?' 나오는 중':''}`;
-}
+function bgmLabel(){ const e=$('bgmS'), b=$('bgm'), T=TRACKS[BGM.sea]; if(b) b.textContent=BGM.on?'🔇 배경음악 끄기':'🎵 배경음악 켜기';
+  if(e) e.innerHTML=`${SEA_NAME[BGM.sea]||''} 음악${BGM.on?' 나오는 중':''}${T&&!BGM.bad[BGM.sea]?`<br>♪ ${T.t} – ${T.by} (Pixabay)`:''}`; }
+function bgmStop(){ clearInterval(BGM.timer); BGM.timer=null; if(BGM.ctx) BGM.ctx.suspend(); if(BGM.au){ BGM.au.onerror=null; BGM.au.pause(); BGM.au=null; } }
+function bgmSynth(){ if(!BGM.ctx){ BGM.ctx=new (window.AudioContext||window.webkitAudioContext)(); BGM.master=BGM.ctx.createGain(); BGM.master.gain.value=1.6; BGM.master.connect(BGM.ctx.destination); }
+  BGM.ctx.resume(); BGM.step=0; BGM.next=BGM.ctx.currentTime+.1; clearInterval(BGM.timer); BGM.timer=setInterval(bgmTick,50); }
+function bgmPlay(){ bgmStop(); const sea=BGM.sea, T=TRACKS[sea]; if(!T||BGM.bad[sea]) return bgmSynth();
+  const a=BGM.au=new Audio(T.f); a.loop=true; a.volume=.6; a.onerror=()=>{ if(BGM.au!==a) return; BGM.bad[sea]=1; BGM.au=null; if(BGM.on) bgmSynth(); bgmLabel(); };
+  a.play().catch(e=>{ if(BGM.au===a&&e.name==='NotAllowedError'){ BGM.on=false; bgmStop(); bgmLabel(); } }); }
+function bgmSet(sea){ if(sea===BGM.sea) return; BGM.sea=sea; if(BGM.on) bgmPlay(); bgmLabel(); }
+function bgmToggle(){ BGM.on=!BGM.on; if(BGM.on) bgmPlay(); else bgmStop(); bgmLabel(); }
 
 function render(){
   if(!$('st')) return;

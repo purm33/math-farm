@@ -12,3 +12,6 @@
 예전 수학 농장(학생마다 농장 하나)은 `farm-old.html`에 보관해 두었어요.
 
 작물: Quaternius (CC0), 주인공 캐릭터·집·풍차·나무: KayKit by Kay Lousberg (CC0), 동물·반려동물: Kenney Cube Pets (CC0)
+
+
+배경음악(선생님 화면): 봄 〈Happy Spring〉 The_Mountain, 가을 〈Autumn〉 AtlasAudio, 겨울 〈Christmas Rush (Short Version)〉 glebator — 모두 Pixabay Music (Pixabay Content License)
