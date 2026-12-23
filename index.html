@@ -620,7 +620,8 @@ function seaDeco(k){ if(k===0||k===2) return makeDeco(k,1); const g=new THREE.Gr
 /* ================== 마을 지도 ================== */
 const PZ={scene:null, me:null, fr:{}, fx:[], obs:[], rects:[], last:null, sendT:0, beat:0, syncT:0, frame:0}, PLS={};
 const PZ_TREE=2.25, PZ_STALE=20000, BOUND={x0:-31,x1:36,z0:-29,z1:13.5};
-const EMOTES=['👋','👏','❤️','😄','👍','💪'];
+/* 표현은 셋만: 하나마다 동작이 서로 달라요 */
+const EMO={'👋':['안녕','interact-right'],'👍':['최고야','emote-yes'],'😄':['신난다','jump']}, EMOTES=Object.keys(EMO);
 let R, scene, cam, hemi, sun, worldReady=false; const LIB={}, ray=new THREE.Raycaster(), mouse=new THREE.Vector2(), groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.1), hitPt=new THREE.Vector3();
 const PEN={x0:-28,x1:-14.5,z0:-7,z1:6};
 const FIELD={x:16.2,z:-8,dx:4,dz:3.9}, slotPos=s=>({x:FIELD.x+Math.floor(s/5)*FIELD.dx, z:FIELD.z+(s%5)*FIELD.dz}), cellPos=(s,i)=>{ const p=slotPos(s); return {x:p.x+(i%2?.78:-.78), z:p.z+(i>1?.62:-.62)}; };
@@ -982,7 +983,7 @@ function pzEmote(P,e){
   if(P.bub) PZ.scene.remove(P.bub.s);
   if(e==='w'){ pzAct(P,'interact-right'); P.face=Math.atan2(-P.x,-P.z); setTimeout(()=>{ if(PZ.on) for(let k=0;k<3;k++) setTimeout(()=>pzFx((Math.random()-.5)*1.6,(Math.random()-.5)*1.6,'💧',1.6),k*160); },500); P.bub=null; return; }
   if(!EMOTES.includes(e)) return;
-  const s=sprite(e,'#ffffff','#000',64); s.scale.multiplyScalar(1.5); PZ.scene.add(s); P.bub={s,t:0}; pzAct(P,e==='👏'||e==='👍'?'emote-yes':'jump');
+  const s=sprite(e,'#ffffff','#000',64); s.scale.multiplyScalar(1.5); PZ.scene.add(s); P.bub={s,t:0}; pzAct(P,EMO[e][1]);
 }
 
 function pzMove(P,dt){
@@ -1128,7 +1129,7 @@ function onPick(e){ closePop(); const r=R.domElement.getBoundingClientRect(), mx
   for(let k=0;k<VO.length;k++){ const v=VO[k]; if(!v.o) continue; if(ray.intersectObject(v.o,true).length||(v.sign&&near(v.x,v.sign.position.y,v.z,40))) return tapBuilding(k); }
   if(PZ.me) goTo(x,z); }
 function tapBuilding(k){ const v=VO[k]; if(PZ.me) goTo(v.x,v.z+v.s*.45+.9); if(!isDone(v.id)){ setTab('f'); return; } toast(`🏠 다 함께 지은 ${josa(thing(v.id),'이에요','예요')}`); }
-function buildNavPad(){ const pad=document.createElement('div'); pad.className='navpad'; pad.innerHTML=`<div class="joy"><div class="knob"></div></div>`+[['plz','🌳 광장'],['my','🌱 내 밭']].filter(b=>!(VIEWER&&b[0]==='my')).map(([a,t])=>`<button data-a="${a}">${t}</button>`).join('')+(VIEWER?'':`<button data-a="emo">😄 표현</button><span class="emos" id="emos">${EMOTES.map(e=>`<button data-e="${e}">${e}</button>`).join('')}</span>`); $('scene').appendChild(pad);
+function buildNavPad(){ const pad=document.createElement('div'); pad.className='navpad'; pad.innerHTML=`<div class="joy"><div class="knob"></div></div>`+[['plz','🌳 광장'],['my','🌱 내 밭']].filter(b=>!(VIEWER&&b[0]==='my')).map(([a,t])=>`<button data-a="${a}">${t}</button>`).join('')+(VIEWER?'':`<button data-a="emo">😄 표현</button><span class="emos" id="emos">${EMOTES.map(e=>`<button data-e="${e}" aria-label="${EMO[e][0]}">${e}</button>`).join('')}</span>`); $('scene').appendChild(pad);
   const joy=pad.querySelector('.joy'), kn=joy.firstElementChild; let jv=null, id=null; const set=e=>{ const r=joy.getBoundingClientRect(), R0=r.width/2-14; let x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height/2; const d=Math.hypot(x,y); if(d>R0){ x*=R0/d; y*=R0/d; } kn.style.transform=`translate(${x}px,${y}px)`; jv={x:x/R0,y:-y/R0}; };
   joy.onpointerdown=e=>{ e.preventDefault(); id=e.pointerId; joy.setPointerCapture(id); set(e); }; joy.onpointermove=e=>{ if(e.pointerId===id) set(e); }; joy.onpointerup=joy.onpointercancel=()=>{ id=null; jv=null; kn.style.transform=''; }; PZ.joy=()=>jv;
   const to={plz:[0,5]}; pad.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ const a=b.dataset.a; closePop(); if(a==='emo'){ $('emos').classList.toggle('on'); return; } let q=to[a]; if(a==='my'){ if(!(S.slot>=0)){ toast('🔒 마을 문이 열리면 내 밭이 생겨요'); return; } const p=slotPos(S.slot); q=[p.x,p.z+1.9]; } CAMV.yaw=0; if(PZ.me) goTo(q[0],q[1],null,1); else { CAMV.tx=q[0]; CAMV.tz=q[1]; applyCam(); } }); pad.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>pzSay(b.dataset.e)); }
