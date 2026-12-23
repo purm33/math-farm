@@ -306,6 +306,8 @@ const CROPS = {
   pk:    {name:'금빛 진주', icon:'🟡', price:0.9, unit:'g'},
   shell: {name:'조개껍데기', icon:'🐚', price:0.2, unit:'개', d:0},
   weed:  {name:'미역', icon:'🌿', price:0.6},
+  fur:   {name:'토끼털', icon:'🧶', price:0.3, unit:'뭉치', d:0},
+  stone: {name:'바다 조약돌', icon:'🪨', price:0.3, unit:'개', d:0},
   milk:  {name:'우유', icon:'🥛', price:0.6, unit:'L', d:1}
 };
 const UNIT=c=>c.unit||'kg', DIG=c=>c.d==null?1:c.d;
@@ -820,12 +822,12 @@ const feedLeft=()=>FEED_DAY-((S.daily&&S.daily.d===todayKey()&&S.daily.feed)||0)
 /* 먹이는 가축 우리 앞까지 직접 걸어가야 줄 수 있어요 */
 const atPen=()=>{ const P=PZ.me; return !!P&&P.x>PEN.x0-3&&P.x<PEN.x1+3&&P.z>PEN.z0-3&&P.z<PEN.z1+3; };
 function goPen(id){ closePop(); goTo(PEN.x1+1.4,3,()=>{ const a=ANI.find(q=>q.id===id); if(a) openAnimal(a); }); }
-function openAnimal(a){ const A=ANIMALS[a.type], G=(A.sea?SGIFTS:GIFTS)[a.type], h=hungry(a); if(h&&!VIEWER&&!atPen()) return popXY(a.o.position,.8,`<h3>${A.icon} 우리 반 ${A.name}</h3><p>배가 고파요! 먹이를 주려면 가축 우리 앞까지 직접 가야 해요.</p><div class="row"><button class="act" ${canAct()?'':'disabled'} onclick="goPen('${a.id}')">🚶 우리로 가기</button></div>`); popXY(a.o.position,.8,`<h3>${A.icon} 우리 반 ${A.name}</h3>`+(h?`<p>배가 고파요! 먹이를 주면 ${G}을(를) 선물해요.<br>오늘 먹이 주기 ${feedLeft()}번 남음</p><div class="row"><button class="act" ${canAct()&&S.feed>0&&feedLeft()>0?'':'disabled'} onclick="feedAnimal('${a.id}')">🌾 먹이 주기 (${VIEWER?0:S.feed})</button></div>${S.feed>0?'':'<p>사료는 상점에서 사요.</p>'}`:`<p>냠냠, 배불러요! 💕<br>${Math.max(1,Math.ceil(FEED_MIN-(now()-FEDT[a.id])/60000))}분 뒤에 또 배가 고파져요.</p>`)); }
-const GIFTS={chicken:'🥚 달걀',cow:'🥛 우유',pig:'🪙 코인 1개',bunny:'✨ 비료 1개'}, SGIFTS={starfish:'🐚 조개껍데기',turtle:'🌿 미역',octopus:'🪙 코인 1개',crab:'✨ 비료 1개'};
+function openAnimal(a){ const A=ANIMALS[a.type], G=(A.sea?SGIFTS:GIFTS)[a.type], h=hungry(a); if(h&&!VIEWER&&!atPen()) return popXY(a.o.position,.8,`<h3>${A.icon} 우리 반 ${A.name}</h3><p>배가 고파요! 먹이를 주려면 가축 우리 앞까지 직접 가야 해요.</p><div class="row"><button class="act" ${canAct()?'':'disabled'} onclick="goPen('${a.id}')">🚶 우리로 가기</button></div>`); popXY(a.o.position,.8,`<h3>${A.icon} 우리 반 ${A.name}</h3>`+(h?`<p>배가 고파요! 먹이를 주면 ${josa(G,'을','를')} 선물해요.<br>오늘 먹이 주기 ${feedLeft()}번 남음</p><div class="row"><button class="act" ${canAct()&&S.feed>0&&feedLeft()>0?'':'disabled'} onclick="feedAnimal('${a.id}')">🌾 먹이 주기 (${VIEWER?0:S.feed})</button></div>${S.feed>0?'':'<p>사료는 상점에서 사요.</p>'}`:`<p>냠냠, 배불러요! 💕<br>${Math.max(1,Math.ceil(FEED_MIN-(now()-FEDT[a.id])/60000))}분 뒤에 또 배가 고파져요.</p>`)); }
+const GIFTS={chicken:'🥚 달걀',cow:'🥛 우유',pig:'✨ 비료 1개',bunny:'🧶 토끼털'}, SGIFTS={starfish:'🐚 조개껍데기',turtle:'🌿 미역',octopus:'✨ 비료 1개',crab:'🪨 바다 조약돌'};
 function feedAnimal(id){ if(!guard()||!atPen()) return; const a=ANI.find(q=>q.id===id); closePop(); if(!a) return; const p=a.o.position, ex=PEN.x1+.8;
   goDo({x:ex,z:Math.max(PEN.z0,Math.min(PEN.z1,p.z))},{x:p.x,z:p.z},()=>{ tally(); if(!hungry(a)||S.feed<1||feedLeft()<1){ toast('💕 다른 친구가 먼저 먹이를 줬어요!'); return; } S.feed--; workUse('feed'); S.fd[id]=now(); pzFx(p.x,p.z,'💕'); let m;
-    if(ANIMALS[a.type].sea){ const q=a.type; if(q==='starfish'){ const n=rand(3,8); S.barn.push({crop:'shell',kg:n,gold:false}); m=`🐚 조개껍데기 ${n}개를 받았어요! 시장에서 팔 수 있어요`; } else if(q==='turtle'){ let v=rand(12,35); if(v%10===0) v++; S.barn.push({crop:'weed',kg:v,gold:false}); m=`🌿 미역 ${fmtNum(v,1)}kg을 받았어요! 시장에서 팔 수 있어요`; } else if(q==='octopus'){ S.coins+=1; bump('rCoin'); m='🪙 문어가 코인 1개를 찾아 줬어요!'; } else { S.fert++; bump('rFert'); m='✨ 꽃게가 비료 1개를 줬어요!'; } }
-    else if(a.type==='chicken'){ const n=rand(3,8); S.barn.push({crop:'egg',kg:n,gold:false}); m=`🥚 달걀 ${n}개를 받았어요! 시장에서 팔 수 있어요`; } else if(a.type==='cow'){ let v=rand(12,35); if(v%10===0) v++; S.barn.push({crop:'milk',kg:v,gold:false}); m=`🥛 우유 ${fmtNum(v,1)}L를 받았어요! 시장에서 팔 수 있어요`; } else if(a.type==='pig'){ S.coins+=1; bump('rCoin'); m='🪙 돼지가 코인 1개를 찾아 줬어요!'; } else { S.fert++; bump('rFert'); m='✨ 토끼가 비료 1개를 줬어요!'; }
+    if(ANIMALS[a.type].sea){ const q=a.type; if(q==='starfish'){ const n=rand(3,8); S.barn.push({crop:'shell',kg:n,gold:false}); m=`🐚 조개껍데기 ${n}개를 받았어요! 시장에서 팔 수 있어요`; } else if(q==='turtle'){ let v=rand(12,35); if(v%10===0) v++; S.barn.push({crop:'weed',kg:v,gold:false}); m=`🌿 미역 ${fmtNum(v,1)}kg을 받았어요! 시장에서 팔 수 있어요`; } else if(q==='octopus') { S.fert++; bump('rFert'); m='✨ 문어가 비료 1개를 줬어요!'; } else { const n=rand(2,6); S.barn.push({crop:'stone',kg:n,gold:false}); m=`🪨 바다 조약돌 ${n}개를 받았어요! 시장에서 팔 수 있어요`; } }
+    else if(a.type==='chicken'){ const n=rand(3,8); S.barn.push({crop:'egg',kg:n,gold:false}); m=`🥚 달걀 ${n}개를 받았어요! 시장에서 팔 수 있어요`; } else if(a.type==='cow'){ let v=rand(12,35); if(v%10===0) v++; S.barn.push({crop:'milk',kg:v,gold:false}); m=`🥛 우유 ${fmtNum(v,1)}L를 받았어요! 시장에서 팔 수 있어요`; } else if(a.type==='pig') { S.fert++; bump('rFert'); m='✨ 돼지가 비료 1개를 줬어요!'; } else { const n=rand(2,6); S.barn.push({crop:'fur',kg:n,gold:false}); m=`🧶 토끼털 ${n}뭉치를 받았어요! 시장에서 팔 수 있어요`; }
     after(m); if(tab==='m') drawSide(); }); }
 /* ---------- 함께 푼 문제로 꾸며지는 광장 ---------- */
 const DECO=[]; let mileN=-1;
@@ -1417,7 +1419,7 @@ $('jGo').onclick=()=>join($('jCode').value.trim(),parseInt($('jNum').value,10));
 try{ const j=JSON.parse(localStorage.getItem('mathVillageJoin')); if(j){ $('jCode').value=j.code; $('jNum').value=j.num; } }catch(e){}
 { const c=PVQ.get('class')||''; if(/^\d{4}$/.test(c)){ if($('jCode').value!==c) $('jNum').value=''; $('jCode').value=c; } }
 Object.assign(window,{fund,feedAnimal,farmDo,buyPlot,closePop,openStickers,giveSticker,treeWater,treeClaim,photoAgain,photoSave,pvGo,goStall,goPen,fitOpen,openPicker,logout});
-window.__v={petMake,petLook,fitOpen,fitDress,FIT,pzRoute,segHit,rectOut,marketQ,openAnimal,openPop,SCH,get S(){return S},get FR(){return FR},PZ,ANI,VO,goTo,tally,refresh,get GIVE(){return GIVE},get TREE(){return TREE},PT,CAMV,applyCam,onPickAt:(x,y)=>onPick({clientX:x,clientY:y}),scr,cellPos,info:()=>R.info.render};
+window.__v={feedAnimal,openAnimal,growth,drawMarket,petMake,petLook,fitOpen,fitDress,FIT,pzRoute,segHit,rectOut,marketQ,openPop,SCH,get S(){return S},get FR(){return FR},PZ,ANI,VO,goTo,tally,refresh,get GIVE(){return GIVE},get TREE(){return TREE},PT,CAMV,applyCam,onPickAt:(x,y)=>onPick({clientX:x,clientY:y}),scr,cellPos,info:()=>R.info.render};
 const modelsP=loadModels(); modelsP.then(loadVillage);
 function startWorld(){ modelsP.then(()=>{ const l=$('loading'); if(l) l.remove(); initWorld(); }).catch(e=>{ $('loading').textContent='마을을 불러오지 못했어요 😢 새로고침해 주세요'; console.error(e); }); }
 if(PREVIEW) setTimeout(startPreview,0); if(VIEWER) setTimeout(startViewer,0);
